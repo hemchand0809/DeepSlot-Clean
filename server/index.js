@@ -12,7 +12,7 @@ app.use(express.json());
 // Allow local frontend origins during development. Use permissive CORS for dev.
 app.use(cors({ origin: true }));
 
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/deepslot';
+const MONGO_URI = process.env.MONGO_URI;
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
 
 const dbFile = require('./dbFile');
@@ -150,23 +150,50 @@ function enrichAppointment(appointment) {
 // Try to connect to MongoDB; if it fails, fall back to file DB.
 async function initDb() {
   try {
-    await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 3000 });
-    console.log('Connected to MongoDB');
+    console.log('Connecting to MongoDB...');
+    console.log('MONGO_URI exists:', !!process.env.MONGO_URI);
+
+    await mongoose.connect(MONGO_URI, {
+      serverSelectionTimeoutMS: 10000,
+    });
+
+    console.log('✅ Connected to MongoDB Atlas');
+
     const userSchema = new mongoose.Schema({
-      email: { type: String, required: true, unique: true },
-      passwordHash: { type: String, required: true },
+      email: {
+        type: String,
+        required: true,
+        unique: true,
+      },
+      passwordHash: {
+        type: String,
+        required: true,
+      },
       fullName: String,
       phone: String,
       address: String,
       officeId: String,
-      role: { type: String, enum: ['citizen', 'officer', 'admin'], default: 'citizen' },
-      createdAt: { type: Date, default: Date.now }
+      role: {
+        type: String,
+        enum: ['citizen', 'officer', 'admin'],
+        default: 'citizen',
+      },
+      createdAt: {
+        type: Date,
+        default: Date.now,
+      },
     });
-    User = mongoose.model('User', userSchema);
+
+    User = mongoose.models.User || mongoose.model('User', userSchema);
+
     useMongoose = true;
+    console.log('✅ MongoDB mode enabled');
   } catch (err) {
-    console.warn('MongoDB not available, using file DB fallback');
+    console.error('❌ MongoDB Connection Failed');
+    console.error(err);
+
     useMongoose = false;
+    console.log('⚠️ Using file DB fallback');
   }
 }
 
