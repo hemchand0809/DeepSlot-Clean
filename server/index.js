@@ -1,0 +1,433 @@
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const path = require('path');
+const fs = require('fs');
+
+const app = express();
+app.use(express.json());
+// Allow local frontend origins during development. Use permissive CORS for dev.
+app.use(cors({ origin: true }));
+
+const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/deepslot';
+const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
+
+const dbFile = require('./dbFile');
+let useMongoose = false;
+let User = null;
+
+const DATA_DIR = path.join(__dirname, 'data');
+const SERVICES_FILE = path.join(DATA_DIR, 'services.json');
+const SLOTS_FILE = path.join(DATA_DIR, 'slots.json');
+const APPOINTMENTS_FILE = path.join(DATA_DIR, 'appointments.json');
+
+function readData(filePath) {
+  if (!fs.existsSync(filePath)) return [];
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    console.error('Failed to read data file', filePath, error);
+    return [];
+  }
+}
+
+function writeData(filePath, data) {
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function formatIsoDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getDatesBetween(startDate, endDate) {
+  const dates = [];
+  const current = new Date(startDate);
+  const last = new Date(endDate);
+  current.setHours(0, 0, 0, 0);
+  last.setHours(0, 0, 0, 0);
+
+  while (current <= last) {
+    dates.push(formatIsoDate(current));
+    current.setDate(current.getDate() + 1);
+  }
+
+  return dates;
+}
+
+function ensureSyntheticSlots(office_id, service_id, start_date, end_date) {
+  if (!office_id || !service_id || !start_date || !end_date) return;
+  const slots = readData(SLOTS_FILE);
+  const existingKeys = new Set(
+    slots
+      .filter((slot) => slot.office_id === office_id && slot.service_id === service_id)
+      .map((slot) => `${slot.office_id}|${slot.service_id}|${slot.date}`)
+  );
+
+  const slotTimes = [
+    ['09:00', '10:00'],
+    ['10:00', '11:00'],
+    ['11:00', '12:00'],
+    ['12:00', '13:00'],
+    ['13:00', '14:00'],
+    ['14:00', '15:00'],
+    ['15:00', '16:00'],
+    ['16:00', '17:00'],
+    ['17:00', '18:00'],
+    ['18:00', '19:00'],
+  ];
+
+  let created = false;
+  const dates = getDatesBetween(start_date, end_date);
+
+  dates.forEach((date) => {
+    const day = new Date(date).getDay();
+    if (day === 0) return; // Sunday is holiday
+    if (existingKeys.has(`${office_id}|${service_id}|${date}`)) return;
+
+    slotTimes.forEach(([start_time, end_time], index) => {
+      slots.push({
+        id: `synthetic-${office_id}-${service_id}-${date}-${index}`,
+        office_id,
+        service_id,
+        officer_id: null,
+        date,
+        start_time,
+        end_time,
+        capacity: 50,
+        booked_count: 0,
+        is_active: true,
+        status: 'available',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+    });
+    created = true;
+  });
+
+  if (created) {
+    writeData(SLOTS_FILE, slots);
+  }
+}
+
+function normalizeSlotStatus(slot) {
+  if (!slot.is_active) return 'blocked';
+  return slot.booked_count >= slot.capacity ? 'full' : 'available';
+}
+
+function getUserById(id) {
+  const users = readData(path.join(DATA_DIR, 'users.json'));
+  return users.find((user) => user.id === id) || null;
+}
+
+function enrichAppointment(appointment) {
+  const office = readData(path.join(DATA_DIR, 'offices.json')).find((o) => o.id === appointment.office_id) || null;
+  const service = readData(SERVICES_FILE).find((s) => s.id === appointment.service_id) || null;
+  const profile = getUserById(appointment.user_id);
+
+  return {
+    ...appointment,
+    office,
+    service,
+    profile: profile
+      ? {
+          id: profile.id,
+          full_name: profile.fullName,
+          role: profile.role,
+          email: profile.email,
+          phone: profile.phone,
+          address: profile.address,
+        }
+      : null,
+  };
+}
+
+// Try to connect to MongoDB; if it fails, fall back to file DB.
+async function initDb() {
+  try {
+    await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 3000 });
+    console.log('Connected to MongoDB');
+    const userSchema = new mongoose.Schema({
+      email: { type: String, required: true, unique: true },
+      passwordHash: { type: String, required: true },
+      fullName: String,
+      phone: String,
+      address: String,
+      officeId: String,
+      role: { type: String, enum: ['citizen', 'officer', 'admin'], default: 'citizen' },
+      createdAt: { type: Date, default: Date.now }
+    });
+    User = mongoose.model('User', userSchema);
+    useMongoose = true;
+  } catch (err) {
+    console.warn('MongoDB not available, using file DB fallback');
+    useMongoose = false;
+  }
+}
+
+initDb();
+
+function signJwt(user) {
+  const userId = user._id || user.id;
+  return jwt.sign({ id: userId, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+}
+
+async function authMiddleware(req, res, next) {
+  const auth = req.headers.authorization;
+  if (!auth) return res.status(401).json({ error: 'Missing auth' });
+  const token = auth.split(' ')[1];
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+    req.user = payload;
+    next();
+  } catch (err) {
+    res.status(401).json({ error: 'Invalid token' });
+  }
+}
+
+app.get('/api/offices', (req, res) => {
+  const dataPath = path.join(__dirname, 'data', 'offices.json');
+  if (!fs.existsSync(dataPath)) return res.json([]);
+  const content = fs.readFileSync(dataPath, 'utf8');
+  res.json(JSON.parse(content));
+});
+
+app.post('/api/auth/register', async (req, res) => {
+  const { email, password, fullName, role, phone, address, officeId } = req.body;
+  if (!email || !password) return res.status(400).json({ error: 'Email & password required' });
+  try {
+    if (useMongoose) {
+      const existing = await User.findOne({ email });
+      if (existing) return res.status(400).json({ error: 'User already exists' });
+      const salt = await bcrypt.genSalt(10);
+      const passwordHash = await bcrypt.hash(password, salt);
+      const user = await User.create({ email, passwordHash, fullName, role, phone, address, officeId });
+      const token = signJwt(user);
+      res.json({ token, profile: { id: user._id, full_name: user.fullName, role: user.role, email: user.email, phone: user.phone, address: user.address, office_id: user.officeId } });
+    } else {
+      const existing = await dbFile.findUserByEmail(email);
+      if (existing) return res.status(400).json({ error: 'User already exists' });
+      const salt = await bcrypt.genSalt(10);
+      const passwordHash = await bcrypt.hash(password, salt);
+      const user = await dbFile.createUser({ email, passwordHash, fullName, role, phone, address, officeId });
+      const token = signJwt({ id: user.id, email: user.email });
+      res.json({ token, profile: { id: user.id, full_name: user.fullName, role: user.role, email: user.email, phone: user.phone, address: user.address, office_id: user.officeId } });
+    }
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: 'Email & password required' });
+  try {
+    if (useMongoose) {
+      const user = await User.findOne({ email });
+      if (!user) return res.status(400).json({ error: 'Invalid credentials' });
+      const ok = await bcrypt.compare(password, user.passwordHash);
+      if (!ok) return res.status(400).json({ error: 'Invalid credentials' });
+      const token = signJwt(user);
+      res.json({ token, profile: { id: user._id, full_name: user.fullName, role: user.role, email: user.email, phone: user.phone, address: user.address, office_id: user.officeId } });
+    } else {
+      const user = await dbFile.findUserByEmail(email);
+      if (!user) return res.status(400).json({ error: 'Invalid credentials' });
+      const ok = await bcrypt.compare(password, user.passwordHash);
+      if (!ok) return res.status(400).json({ error: 'Invalid credentials' });
+      const token = signJwt({ id: user.id, email: user.email });
+      res.json({ token, profile: { id: user.id, full_name: user.fullName, role: user.role, email: user.email, phone: user.phone, address: user.address, office_id: user.officeId } });
+    }
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/profile', authMiddleware, async (req, res) => {
+  try {
+    if (useMongoose) {
+      const user = await User.findById(req.user.id).select('-passwordHash');
+      if (!user) return res.status(404).json({ error: 'Not found' });
+      res.json({ id: user._id, full_name: user.fullName, role: user.role, email: user.email, phone: user.phone, address: user.address, office_id: user.officeId });
+    } else {
+      const user = await dbFile.findUserById(req.user.id);
+      if (!user) return res.status(404).json({ error: 'Not found' });
+      res.json({ id: user.id, full_name: user.fullName, role: user.role, email: user.email, phone: user.phone, address: user.address, office_id: user.officeId });
+    }
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/services', (req, res) => {
+  const services = readData(SERVICES_FILE);
+  res.json(services);
+});
+
+app.get('/api/slots', (req, res) => {
+  const office_id = Array.isArray(req.query.office_id) ? req.query.office_id[0] : req.query.office_id;
+  const service_id = Array.isArray(req.query.service_id) ? req.query.service_id[0] : req.query.service_id;
+  const start_date = Array.isArray(req.query.start_date) ? req.query.start_date[0] : req.query.start_date;
+  const end_date = Array.isArray(req.query.end_date) ? req.query.end_date[0] : req.query.end_date;
+
+  if (office_id && service_id && start_date && end_date) {
+    ensureSyntheticSlots(office_id, service_id, start_date, end_date);
+  }
+
+  const slots = readData(SLOTS_FILE).map((slot) => ({
+    ...slot,
+    status: normalizeSlotStatus(slot),
+  }));
+
+  const filtered = slots.filter((slot) => {
+    if (office_id && slot.office_id !== office_id) return false;
+    if (service_id && slot.service_id !== service_id) return false;
+    if (start_date && slot.date < start_date) return false;
+    if (end_date && slot.date > end_date) return false;
+    const slotDate = new Date(slot.date);
+    if (slotDate.getDay() === 0) return false; // don't show Sunday slots
+    return true;
+  });
+
+  res.json(filtered);
+});
+
+app.get('/api/appointments', authMiddleware, async (req, res) => {
+  try {
+    const user = useMongoose
+      ? await User.findById(req.user.id).select('-passwordHash')
+      : await dbFile.findUserById(req.user.id);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    const appointments = readData(APPOINTMENTS_FILE);
+    let results = [];
+
+    if (user.role === 'officer') {
+      if (user.officeId) {
+        results = appointments.filter((appt) => appt.office_id === user.officeId);
+      } else {
+        results = appointments;
+      }
+    } else {
+      results = appointments.filter((appt) => appt.user_id === user.id);
+    }
+
+    const enriched = results.map(enrichAppointment);
+    res.json(enriched);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.post('/api/appointments', authMiddleware, async (req, res) => {
+  const { office_id, service_id, slot_id, user_id, status, scheduled_date, scheduled_time, notes, booking_id, qr_code } = req.body;
+  if (!office_id || !service_id || !slot_id || !user_id || !booking_id || !qr_code) {
+    return res.status(400).json({ error: 'Missing required appointment fields' });
+  }
+
+  try {
+    const appointments = readData(APPOINTMENTS_FILE);
+    const slots = readData(SLOTS_FILE);
+    const slotIndex = slots.findIndex((slot) => slot.id === slot_id);
+    if (slotIndex === -1) return res.status(404).json({ error: 'Slot not found' });
+
+    const selectedSlot = slots[slotIndex];
+    if (selectedSlot.booked_count >= selectedSlot.capacity) {
+      return res.status(400).json({ error: 'Slot already full' });
+    }
+
+    selectedSlot.booked_count += 1;
+    selectedSlot.status = normalizeSlotStatus(selectedSlot);
+    slots[slotIndex] = selectedSlot;
+    writeData(SLOTS_FILE, slots);
+
+    const newAppointment = {
+      id: Date.now().toString(),
+      booking_id,
+      user_id,
+      office_id,
+      service_id,
+      slot_id,
+      officer_id: null,
+      status,
+      scheduled_date,
+      scheduled_time,
+      qr_code,
+      notes: notes || null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    appointments.push(newAppointment);
+    writeData(APPOINTMENTS_FILE, appointments);
+
+    res.json({ id: newAppointment.id });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Dev helper: reset a user's password (file DB or mongoose). Only available outside production.
+app.post('/__dev/reset-password', async (req, res) => {
+  if (process.env.NODE_ENV === 'production') return res.status(403).json({ error: 'Not allowed' });
+  const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: 'email and password required' });
+
+  try {
+    const salt = await bcrypt.genSalt(10);
+    const newHash = await bcrypt.hash(password, salt);
+
+    if (useMongoose) {
+      const user = await User.findOne({ email });
+      if (!user) return res.status(404).json({ error: 'User not found' });
+      user.passwordHash = newHash;
+      await user.save();
+      return res.json({ ok: true });
+    }
+
+    const users = readData(path.join(DATA_DIR, 'users.json'));
+    const idx = users.findIndex((u) => u.email === email);
+    if (idx === -1) return res.status(404).json({ error: 'User not found' });
+    users[idx].passwordHash = newHash;
+    writeData(path.join(DATA_DIR, 'users.json'), users);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Reset password error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+const DEFAULT_PORTS = [process.env.PORT ? Number(process.env.PORT) : 5000, 5001];
+
+function startOnPorts(ports) {
+  const port = ports.shift();
+  if (port === undefined) {
+    console.error('No available ports to start server');
+    process.exit(1);
+    return;
+  }
+
+  const server = app.listen(port, () => {
+    console.log(`Server listening on ${port}`);
+  });
+
+  server.on('error', (err) => {
+    if (err && err.code === 'EADDRINUSE') {
+      console.warn(`Port ${port} in use, trying next port`);
+      startOnPorts(ports);
+    } else {
+      console.error('Server error:', err);
+      process.exit(1);
+    }
+  });
+}
+
+startOnPorts([...DEFAULT_PORTS]);
