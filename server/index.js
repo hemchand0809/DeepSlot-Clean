@@ -1,4 +1,14 @@
+const { v4: uuidv4 } = require("uuid");
+
+const nodemailer = require("nodemailer");
+const QRCode = require("qrcode");
+
 require('dotenv').config();
+
+console.log("EMAIL USER:", process.env.EMAIL_USER);
+console.log("EMAIL PASS:", process.env.EMAIL_PASS);
+console.log("MONGO URI:", process.env.MONGO_URI);
+
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -17,6 +27,20 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
 
 const dbFile = require('./dbFile');
 let useMongoose = false;
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+transporter.verify(function (error, success) {
+  if (error) {
+    console.log("Email Error:", error);
+  } else {
+    console.log("✅ Email Server Ready");
+  }
+});
 let User = null;
 
 const DATA_DIR = path.join(__dirname, 'data');
@@ -354,26 +378,77 @@ app.get('/api/appointments', authMiddleware, async (req, res) => {
 });
 
 app.post('/api/appointments', authMiddleware, async (req, res) => {
-  const { office_id, service_id, slot_id, user_id, status, scheduled_date, scheduled_time, notes, booking_id, qr_code } = req.body;
-  if (!office_id || !service_id || !slot_id || !user_id || !booking_id || !qr_code) {
-    return res.status(400).json({ error: 'Missing required appointment fields' });
+
+  const {
+    office_id,
+    service_id,
+    slot_id,
+    user_id,
+    status,
+    scheduled_date,
+    scheduled_time,
+    notes
+  } = req.body;
+
+  if (!office_id || !service_id || !slot_id || !user_id) {
+    return res.status(400).json({
+      error: 'Missing required appointment fields'
+    });
   }
 
   try {
-    const appointments = readData(APPOINTMENTS_FILE);
-    const slots = readData(SLOTS_FILE);
-    const slotIndex = slots.findIndex((slot) => slot.id === slot_id);
-    if (slotIndex === -1) return res.status(404).json({ error: 'Slot not found' });
 
-    const selectedSlot = slots[slotIndex];
-    if (selectedSlot.booked_count >= selectedSlot.capacity) {
-      return res.status(400).json({ error: 'Slot already full' });
+    // Generate Booking ID
+    const booking_id =
+      uuidv4().substring(0, 8).toUpperCase();
+
+    // Generate QR Code
+    const qr_code =
+      await QRCode.toDataURL(booking_id);
+
+    const appointments =
+      readData(APPOINTMENTS_FILE);
+
+    const slots =
+      readData(SLOTS_FILE);
+
+    const slotIndex =
+      slots.findIndex(
+        (slot) => slot.id === slot_id
+      );
+
+    if (slotIndex === -1) {
+      return res.status(404).json({
+        error: 'Slot not found'
+      });
+    }
+
+    const selectedSlot =
+      slots[slotIndex];
+
+    if (
+      selectedSlot.booked_count >=
+      selectedSlot.capacity
+    ) {
+      return res.status(400).json({
+        error: 'Slot already full'
+      });
     }
 
     selectedSlot.booked_count += 1;
-    selectedSlot.status = normalizeSlotStatus(selectedSlot);
-    slots[slotIndex] = selectedSlot;
-    writeData(SLOTS_FILE, slots);
+
+    selectedSlot.status =
+      normalizeSlotStatus(
+        selectedSlot
+      );
+
+    slots[slotIndex] =
+      selectedSlot;
+
+    writeData(
+      SLOTS_FILE,
+      slots
+    );
 
     const newAppointment = {
       id: Date.now().toString(),
@@ -388,73 +463,74 @@ app.post('/api/appointments', authMiddleware, async (req, res) => {
       scheduled_time,
       qr_code,
       notes: notes || null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      created_at:
+        new Date().toISOString(),
+      updated_at:
+        new Date().toISOString(),
     };
 
-    appointments.push(newAppointment);
-    writeData(APPOINTMENTS_FILE, appointments);
+    appointments.push(
+      newAppointment
+    );
 
-    res.json({ id: newAppointment.id });
+    writeData(
+      APPOINTMENTS_FILE,
+      appointments
+    );
+
+    // Send Email
+    const profile =
+      getUserById(user_id);
+
+    if (profile?.email) {
+
+      await transporter.sendMail({
+        from:
+          process.env.EMAIL_USER,
+
+        to:
+          profile.email,
+
+        subject:
+          'DeepSlot Appointment Confirmation',
+
+        html: `
+          <h2>Appointment Confirmed</h2>
+
+          <p>Your Booking ID:</p>
+
+          <h1>${booking_id}</h1>
+
+          <p>Date:
+          ${scheduled_date}</p>
+
+          <p>Time:
+          ${scheduled_time}</p>
+
+          <img src="${qr_code}" />
+
+          <p>
+          Please bring this QR code.
+          </p>
+        `
+      });
+
+      console.log(
+        'Email Sent Successfully'
+      );
+    }
+
+    res.json({
+      id: newAppointment.id,
+      booking_id,
+      qr_code
+    });
+
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Server error' });
+
+    res.status(500).json({
+      error: 'Server error'
+    });
   }
 });
-
-// Dev helper: reset a user's password (file DB or mongoose). Only available outside production.
-app.post('/__dev/reset-password', async (req, res) => {
-  if (process.env.NODE_ENV === 'production') return res.status(403).json({ error: 'Not allowed' });
-  const { email, password } = req.body;
-  if (!email || !password) return res.status(400).json({ error: 'email and password required' });
-
-  try {
-    const salt = await bcrypt.genSalt(10);
-    const newHash = await bcrypt.hash(password, salt);
-
-    if (useMongoose) {
-      const user = await User.findOne({ email });
-      if (!user) return res.status(404).json({ error: 'User not found' });
-      user.passwordHash = newHash;
-      await user.save();
-      return res.json({ ok: true });
-    }
-
-    const users = readData(path.join(DATA_DIR, 'users.json'));
-    const idx = users.findIndex((u) => u.email === email);
-    if (idx === -1) return res.status(404).json({ error: 'User not found' });
-    users[idx].passwordHash = newHash;
-    writeData(path.join(DATA_DIR, 'users.json'), users);
-    return res.json({ ok: true });
-  } catch (err) {
-    console.error('Reset password error:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-const DEFAULT_PORTS = [process.env.PORT ? Number(process.env.PORT) : 5000, 5001];
-
-function startOnPorts(ports) {
-  const port = ports.shift();
-  if (port === undefined) {
-    console.error('No available ports to start server');
-    process.exit(1);
-    return;
-  }
-
-  const server = app.listen(port, () => {
-    console.log(`Server listening on ${port}`);
-  });
-
-  server.on('error', (err) => {
-    if (err && err.code === 'EADDRINUSE') {
-      console.warn(`Port ${port} in use, trying next port`);
-      startOnPorts(ports);
-    } else {
-      console.error('Server error:', err);
-      process.exit(1);
-    }
-  });
-}
-
-startOnPorts([...DEFAULT_PORTS]);
