@@ -140,10 +140,13 @@ function ensureSyntheticSlots(office_id, service_id, start_date, end_date) {
     writeData(SLOTS_FILE, slots);
   }
 }
+function getUserById(id) {
+  const users = readData(path.join(DATA_DIR, 'users.json'));
 
-function normalizeSlotStatus(slot) {
-  if (!slot.is_active) return 'blocked';
-  return slot.booked_count >= slot.capacity ? 'full' : 'available';
+  console.log("Searching user id:", id);
+  console.log("Available users:", users);
+
+  return users.find(user => String(user.id) === String(id)) || null;
 }
 
 function getUserById(id) {
@@ -155,6 +158,9 @@ function enrichAppointment(appointment) {
   const office = readData(path.join(DATA_DIR, 'offices.json')).find((o) => o.id === appointment.office_id) || null;
   const service = readData(SERVICES_FILE).find((s) => s.id === appointment.service_id) || null;
   const profile = getUserById(appointment.user_id);
+
+  console.log("Profile Found:", profile);
+  
 
   return {
     ...appointment,
@@ -484,9 +490,12 @@ app.post('/api/appointments', authMiddleware, async (req, res) => {
     const profile =
       getUserById(user_id);
 
-    if (profile?.email) {
+    if (profile && profile.email) {
 
-      await transporter.sendMail({
+        console.log("Sending email to:", profile.email);
+
+        await transporter.sendMail({
+          
         from:
           process.env.EMAIL_USER,
 
@@ -516,6 +525,7 @@ app.post('/api/appointments', authMiddleware, async (req, res) => {
           </p>
         `
       });
+      console.log("Email Sent Successfully");
 
       console.log(
         'Email Sent Successfully'
