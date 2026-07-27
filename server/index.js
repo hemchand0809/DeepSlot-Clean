@@ -85,6 +85,18 @@ function getDatesBetween(startDate, endDate) {
 
   return dates;
 }
+function normalizeSlotStatus(slot) {
+  if (!slot.is_active) {
+    return 'blocked';
+  }
+
+  if (slot.booked_count >= slot.capacity) {
+    return 'full';
+  }
+
+  return 'available';
+}
+
 
 function ensureSyntheticSlots(office_id, service_id, start_date, end_date) {
   if (!office_id || !service_id || !start_date || !end_date) return;
