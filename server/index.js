@@ -28,19 +28,21 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
 const dbFile = require('./dbFile');
 let useMongoose = false;
 const transporter = nodemailer.createTransport({
-  service: "gmail",
+  host: "smtp.gmail.com",
+  port: 587,
+  secure: false,
   auth: {
     user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
-transporter.verify(function (error, success) {
-  if (error) {
-    console.log("Email Error:", error);
-  } else {
-    console.log("✅ Email Server Ready");
+    pass: process.env.EMAIL_PASS
   }
 });
+// transporter.verify(function (error, success) {
+//   if (error) {
+//     console.log("Email Error:", error);
+//   } else {
+//     console.log("✅ Email Server Ready");
+//   }
+// });
 let User = null;
 
 const DATA_DIR = path.join(__dirname, 'data');
@@ -533,4 +535,9 @@ app.post('/api/appointments', authMiddleware, async (req, res) => {
       error: 'Server error'
     });
   }
+});
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`Server listening on ${PORT}`);
 });
