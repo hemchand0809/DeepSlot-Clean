@@ -71,25 +71,27 @@ export default function BookAppointmentPage() {
   }, [selectedOffice, selectedService, currentMonth]);
 
   async function fetchSlots() {
-    if (!selectedOffice || !selectedService) return;
+  if (!selectedOffice || !selectedService) return;
 
-    const startDate = format(startOfMonth(currentMonth), 'yyyy-MM-dd');
-    const endDate = format(endOfMonth(currentMonth), 'yyyy-MM-dd');
+  const startDate = format(startOfMonth(currentMonth), 'yyyy-MM-dd');
+  const endDate = format(endOfMonth(currentMonth), 'yyyy-MM-dd');
 
-    try {
-      const slotData = await loadSlots({
-        officeId: selectedOffice.id,
-        serviceId: selectedService.id,
-        startDate,
-        endDate,
-      });
+  try {
+    const slotData = await loadSlots({
+      officeId: selectedOffice.id,
+      serviceId: selectedService.id,
+      startDate,
+      endDate,
+    });
 
-      setSlots(slotData);
-    } catch (error) {
-      console.error('Error fetching slots:', error);
-      setSlots([]);
-    }
+    console.log("Slots received:", slotData);
+
+    setSlots(slotData);
+  } catch (error) {
+    console.error("Error fetching slots:", error);
+    setSlots([]);
   }
+}
 
   const getSlotsForDate = (date: Date): Slot[] => {
     return slots.filter((slot) => isSameDay(new Date(slot.date), date));
@@ -299,7 +301,7 @@ export default function BookAppointmentPage() {
         ];
         const slotsForSelectedDate = selectedSlot
           ? getSlotsForDate(new Date(selectedSlot.date)).filter(
-              (s) => s.status === 'available' && s.booked_count < s.capacity
+             (s) => s.booked_count < s.capacity
             )
           : [];
 
@@ -376,7 +378,7 @@ export default function BookAppointmentPage() {
                   }
 
                   const daySlots = getSlotsForDate(day).filter(
-                    (s) => s.status === 'available' && s.booked_count < s.capacity
+                    (s) => s.booked_count < s.capacity
                   );
                   const dayCount = daySlots.reduce(
                     (sum, slot) => sum + Math.max(slot.capacity - slot.booked_count, 0),
@@ -393,7 +395,7 @@ export default function BookAppointmentPage() {
                       disabled={isDisabled}
                       onClick={() => {
                         const availableSlots = daySlots.filter(
-                          (s) => s.status === 'available' && s.booked_count < s.capacity
+                          (s) => s.booked_count < s.capacity
                         );
                         if (availableSlots.length > 0) {
                           setSelectedSlot(availableSlots[0]);
