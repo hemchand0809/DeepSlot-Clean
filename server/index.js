@@ -494,8 +494,14 @@ app.post('/api/appointments', authMiddleware, async (req, res) => {
     );
 
     // Send Email
-    const profile =
-      getUserById(user_id);
+    // Send Email
+    let profile;
+
+    if (useMongoose) {
+       profile = await User.findById(user_id);
+    }      else {
+       profile = getUserById(user_id);
+    }
 
     console.log("User ID:", user_id);
     console.log("Profile:", profile);
