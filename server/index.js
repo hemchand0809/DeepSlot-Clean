@@ -495,73 +495,67 @@ app.post('/api/appointments', authMiddleware, async (req, res) => {
 
     // Send Email
     // Send Email
-    let profile;
+    // Send Email
+let profile;
 
-    if (useMongoose) {
-       profile = await User.findById(user_id);
-    }      else {
-       profile = getUserById(user_id);
-    }
+if (useMongoose) {
+  profile = await User.findById(user_id);
+} else {
+  profile = getUserById(user_id);
+}
 
-    console.log("User ID:", user_id);
-    console.log("Profile:", profile);
+console.log("User ID:", user_id);
+console.log("Profile:", profile);
 
-    if (profile && profile.email) {
+if (profile && profile.email) {
+  console.log("Sending email to:", profile.email);
 
-        console.log("Sending email to:", profile.email);
+  try {
+    await transporter.sendMail({
+      from: process.env.EMAIL_USER,
+      to: profile.email,
+      subject: "DeepSlot Appointment Confirmation",
+      html: `
+        <h2>Appointment Confirmed</h2>
 
-        await transporter.sendMail({
-          
-        from:
-          process.env.EMAIL_USER,
+        <p>Your Booking ID:</p>
 
-        to:
-          profile.email,
+        <h1>${booking_id}</h1>
 
-        subject:
-          'DeepSlot Appointment Confirmation',
+        <p><b>Date:</b> ${scheduled_date}</p>
 
-        html: `
-          <h2>Appointment Confirmed</h2>
+        <p><b>Time:</b> ${scheduled_time}</p>
 
-          <p>Your Booking ID:</p>
+        <img src="${qr_code}" alt="QR Code" />
 
-          <h1>${booking_id}</h1>
-
-          <p>Date:
-          ${scheduled_date}</p>
-
-          <p>Time:
-          ${scheduled_time}</p>
-
-          <img src="${qr_code}" />
-
-          <p>
-          Please bring this QR code.
-          </p>
-        `
-      });
-      console.log("Email Sent Successfully");
-
-      console.log(
-        'Email Sent Successfully'
-      );
-    }
-
-    res.json({
-      id: newAppointment.id,
-      booking_id,
-      qr_code
+        <p>Please bring this QR code while visiting the office.</p>
+      `
     });
 
-  } catch (err) {
-    console.error(err);
-
-    res.status(500).json({
-      error: 'Server error'
-    });
+    console.log("✅ Email Sent Successfully");
+  } catch (mailError) {
+    console.error("❌ Email Sending Failed:");
+    console.error(mailError);
   }
+} else {
+  console.log("❌ User profile not found or email missing.");
+}
+
+res.json({
+  id: newAppointment.id,
+  booking_id,
+  qr_code
 });
+
+} catch (err) {
+  console.error(err);
+
+  res.status(500).json({
+    error: "Server error"
+  });
+}
+});
+
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
