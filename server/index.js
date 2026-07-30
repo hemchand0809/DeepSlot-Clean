@@ -161,11 +161,6 @@ function getUserById(id) {
   return users.find(user => String(user.id) === String(id)) || null;
 }
 
-function getUserById(id) {
-  const users = readData(path.join(DATA_DIR, 'users.json'));
-  return users.find((user) => user.id === id) || null;
-}
-
 function enrichAppointment(appointment) {
   const office = readData(path.join(DATA_DIR, 'offices.json')).find((o) => o.id === appointment.office_id) || null;
   const service = readData(SERVICES_FILE).find((s) => s.id === appointment.service_id) || null;
@@ -501,6 +496,9 @@ app.post('/api/appointments', authMiddleware, async (req, res) => {
     // Send Email
     const profile =
       getUserById(user_id);
+
+    console.log("User ID:", user_id);
+    console.log("Profile:", profile);
 
     if (profile && profile.email) {
 
