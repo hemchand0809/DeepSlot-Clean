@@ -37,13 +37,13 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
 const dbFile = require('./dbFile');
 let useMongoose = false;
 
-transporter.verify((error, success) => {
-  if (error) {
-    console.error("SMTP Verify Error:", error);
-  } else {
-    console.log("SMTP Server is ready");
-  }
-});
+// transporter.verify((error, success) => {
+//   if (error) {
+//     console.error("SMTP Verify Error:", error);
+//   } else {
+//     console.log("SMTP Server is ready");
+//   }
+// });
 // transporter.verify(function (error, success) {
 //   if (error) {
 //     console.log("Email Error:", error);
