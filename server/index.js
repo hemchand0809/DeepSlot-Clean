@@ -516,34 +516,30 @@ console.log("User ID:", user_id);
 console.log("Profile:", profile);
 
 if (profile && profile.email) {
-  console.log("Sending email to:", profile.email);
-
   try {
-    await transporter.sendMail({
+    console.log("Sending email to:", profile.email);
+
+    const info = await transporter.sendMail({
       from: process.env.EMAIL_USER,
       to: profile.email,
       subject: "DeepSlot Appointment Confirmation",
       html: `
         <h2>Appointment Confirmed</h2>
-
         <p>Your Booking ID:</p>
-
         <h1>${booking_id}</h1>
-
-        <p><b>Date:</b> ${scheduled_date}</p>
-
-        <p><b>Time:</b> ${scheduled_time}</p>
-
-        <img src="${qr_code}" alt="QR Code" />
-
-        <p>Please bring this QR code while visiting the office.</p>
+        <p>Date: ${scheduled_date}</p>
+        <p>Time: ${scheduled_time}</p>
+        <img src="${qr_code}" />
+        <p>Please bring this QR code.</p>
       `
     });
 
     console.log("✅ Email Sent Successfully");
-  } catch (mailError) {
+    console.log(info);
+
+  } catch (emailError) {
     console.error("❌ Email Sending Failed:");
-    console.error(mailError);
+    console.error(emailError);
   }
 } else {
   console.log("❌ User profile not found or email missing.");
