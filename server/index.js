@@ -1,15 +1,10 @@
 const { v4: uuidv4 } = require("uuid");
 
-const nodemailer = require("nodemailer");
 const QRCode = require("qrcode");
 const axios = require("axios");
 
 
 require("dotenv").config();
-
-console.log("EMAIL USER:", process.env.EMAIL_USER);
-console.log("EMAIL PASS:", process.env.EMAIL_PASS);
-console.log("MONGO URI:", process.env.MONGO_URI);
 
 const express = require('express');
 const mongoose = require('mongoose');
