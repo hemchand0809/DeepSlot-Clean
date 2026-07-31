@@ -1,15 +1,8 @@
 const { v4: uuidv4 } = require("uuid");
+
 const nodemailer = require("nodemailer");
-const transporter = nodemailer.createTransport({
-  host: "smtp-relay.brevo.com",
-  port: 465,
-  secure: true,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
 const QRCode = require("qrcode");
+const axios = require("axios");
 
 
 require("dotenv").config();
@@ -519,27 +512,51 @@ if (profile && profile.email) {
   try {
     console.log("Sending email to:", profile.email);
 
-    const info = await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: profile.email,
-      subject: "DeepSlot Appointment Confirmation",
-      html: `
-        <h2>Appointment Confirmed</h2>
-        <p>Your Booking ID:</p>
-        <h1>${booking_id}</h1>
-        <p>Date: ${scheduled_date}</p>
-        <p>Time: ${scheduled_time}</p>
-        <img src="${qr_code}" />
-        <p>Please bring this QR code.</p>
-      `
-    });
+    await axios.post(
+      "https://api.brevo.com/v3/smtp/email",
+      {
+        sender: {
+          name: "DeepSlot",
+          email: "hemchand265@gmail.com" // Your verified Brevo sender email
+        },
+        to: [
+          {
+            email: profile.email,
+            name: profile.fullName
+          }
+        ],
+        subject: "DeepSlot Appointment Confirmation",
+        htmlContent: `
+          <h2>Appointment Confirmed</h2>
+
+          <p>Your Booking ID:</p>
+
+          <h1>${booking_id}</h1>
+
+          <p><b>Date:</b> ${scheduled_date}</p>
+
+          <p><b>Time:</b> ${scheduled_time}</p>
+
+          <img src="${qr_code}" width="220"/>
+
+          <p>Please bring this QR code during your visit.</p>
+        `
+      },
+      {
+        headers: {
+          "api-key": process.env.BREVO_API_KEY,
+          "Content-Type": "application/json"
+        }
+      }
+    );
 
     console.log("✅ Email Sent Successfully");
-    console.log(info);
 
   } catch (emailError) {
     console.error("❌ Email Sending Failed:");
-    console.error(emailError);
+    console.error(
+      emailError.response?.data || emailError.message || emailError
+    );
   }
 } else {
   console.log("❌ User profile not found or email missing.");
