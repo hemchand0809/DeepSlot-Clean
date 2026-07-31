@@ -28,13 +28,12 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
 const dbFile = require('./dbFile');
 let useMongoose = false;
 const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
+  host: "smtp-relay.brevo.com",
   port: 587,
   secure: false,
-  family: 4, // Force IPv4
   auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
+    user: "b3e797001@smtp-brevo.com",
+    pass: "xsmtpsib-4f29070d28d67da610574def2038c982cec80c42794dc4bbddc521c38465067c-eWYjO1iLhN5fCfks"
   },
   tls: {
     rejectUnauthorized: false
