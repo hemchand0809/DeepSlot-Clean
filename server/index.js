@@ -1,7 +1,5 @@
 const { v4: uuidv4 } = require("uuid");
 const nodemailer = require("nodemailer");
-const QRCode = require("qrcode");
-
 const transporter = nodemailer.createTransport({
   host: "smtp-relay.brevo.com",
   port: 587,
@@ -11,6 +9,8 @@ const transporter = nodemailer.createTransport({
     pass: process.env.EMAIL_PASS,
   },
 });
+const QRCode = require("qrcode");
+
 
 require("dotenv").config();
 
@@ -36,18 +36,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
 
 const dbFile = require('./dbFile');
 let useMongoose = false;
-const transporter = nodemailer.createTransport({
-  host: "smtp-relay.brevo.com",
-  port: 465,
-  secure: false,
-  auth: {
-    user: "b3e797001@smtp-brevo.com",
-    pass: "xsmtpsib-4f29070d28d67da610574def2038c982cec80c42794dc4bbddc521c38465067c-eWYjO1iLhN5fCfks"
-  },
-  tls: {
-    rejectUnauthorized: false
-  }
-});
+
 transporter.verify((error, success) => {
   if (error) {
     console.error("SMTP Verify Error:", error);
