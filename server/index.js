@@ -29,7 +29,7 @@ const dbFile = require('./dbFile');
 let useMongoose = false;
 const transporter = nodemailer.createTransport({
   host: "smtp-relay.brevo.com",
-  port: 587,
+  port: 465,
   secure: false,
   auth: {
     user: "b3e797001@smtp-brevo.com",
