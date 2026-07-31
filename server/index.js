@@ -1,17 +1,18 @@
-const brevo = require("@getbrevo/brevo");
-
-const apiInstance = new brevo.TransactionalEmailsApi();
-
-apiInstance.setApiKey(
-  brevo.TransactionalEmailsApiApiKeys.apiKey,
-  process.env.BREVO_API_KEY
-);
 const { v4: uuidv4 } = require("uuid");
-
 const nodemailer = require("nodemailer");
 const QRCode = require("qrcode");
 
-require('dotenv').config();
+const transporter = nodemailer.createTransport({
+  host: "smtp-relay.brevo.com",
+  port: 587,
+  secure: false,
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
+require("dotenv").config();
 
 console.log("EMAIL USER:", process.env.EMAIL_USER);
 console.log("EMAIL PASS:", process.env.EMAIL_PASS);
