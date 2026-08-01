@@ -1,6 +1,7 @@
-const transporter const { v4: uuidv4 } = require("uuid");
-
+const { v4: uuidv4 } = require("uuid");
 const QRCode = require("qrcode");
+
+const nodemailer = require("nodemailer");
 const axios = require("axios");
 
 
@@ -18,6 +19,15 @@ const aiRoute = require("./routes/ai");
 
 const app = express();
 app.use(express.json());
+const transporter = nodemailer.createTransport({
+  host: "smtp-relay.brevo.com",
+  port: 587,
+  secure: false,
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
 // Allow local frontend origins during development. Use permissive CORS for dev.
 app.use(cors({ origin: true }));
 
