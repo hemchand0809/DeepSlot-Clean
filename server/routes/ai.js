@@ -8,11 +8,18 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 router.post("/", async (req, res) => {
   try {
     const { message } = req.body;
-    
-const model = genAI.getGenerativeModel({
-  model: "gemini-2.0-flash",
-});
+
+    console.log(
+      "Gemini Key Loaded:",
+      process.env.GEMINI_API_KEY?.substring(0, 10)
+    );
+
+    const model = genAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+    });
+
     const prompt = `
+    ...
 You are DeepSlot Buddy.
 
 DeepSlot is an online appointment booking system for Sub-Registrar Offices.
@@ -55,3 +62,5 @@ ${message}
 });
 
 module.exports = router;
+
+console.log("Gemini Key:", process.env.GEMINI_API_KEY);
