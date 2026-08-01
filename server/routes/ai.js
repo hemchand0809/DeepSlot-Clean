@@ -1,31 +1,58 @@
 const express = require("express");
 const router = express.Router();
 
+const { GoogleGenerativeAI } = require("@google/generative-ai");
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+
 router.post("/", async (req, res) => {
-  const { message } = req.body;
+  try {
+    const { message } = req.body;
 
-  const text = message.toLowerCase();
+    const model = genAI.getGenerativeModel({
+      model: "gemini-1.5-flash",
+    });
 
-  let reply = "";
+    const prompt = `
+You are DeepSlot Buddy.
 
-  if (text.includes("book")) {
-    reply =
-      "To book an appointment:\n1. Login\n2. Click Book Appointment\n3. Select Office\n4. Choose Date & Time\n5. Pay the fee\n6. Download your QR code.";
-  } else if (text.includes("payment")) {
-    reply =
-      "After selecting your slot, proceed to the payment page and complete the payment. Your appointment will be confirmed automatically.";
-  } else if (text.includes("document")) {
-    reply =
-      "Carry your Aadhaar Card, Property Documents, Passport Size Photo and Payment Receipt.";
-  } else if (text.includes("cancel")) {
-    reply =
-      "Go to My Appointments, open your booking and click Cancel Appointment if cancellation is allowed.";
-  } else {
-    reply =
-      "Hello! 👋 I'm DeepSlot AI Assistant. Ask me about booking, payments, documents, slot timings or appointments.";
+DeepSlot is an online appointment booking system for Sub-Registrar Offices.
+
+Answer ONLY questions related to:
+
+• Appointment booking
+• Property registration
+• Required documents
+• Slot booking
+• Payment
+• QR code
+• Citizen services
+• Officer verification
+• Registration offices
+
+If the user asks anything unrelated, politely reply:
+
+"I am DeepSlot Buddy. I can only answer questions related to the DeepSlot appointment booking system."
+
+User Question:
+${message}
+`;
+
+    const result = await model.generateContent(prompt);
+
+    const reply = result.response.text();
+
+    res.json({
+      reply,
+    });
+
+  } catch (err) {
+    console.log(err);
+
+    res.status(500).json({
+      reply: "Sorry, I couldn't answer that."
+    });
   }
-
-  res.json({ reply });
 });
 
 module.exports = router;
