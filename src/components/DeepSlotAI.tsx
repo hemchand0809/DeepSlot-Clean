@@ -5,24 +5,42 @@ import "./DeepSlotAI.css";
 export default function DeepSlotAI() {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
-  const [reply, setReply] = useState("");
+
+  const [messages, setMessages] = useState<
+    { sender: "user" | "bot"; text: string }[]
+  >([]);
 
   const askAI = async () => {
-    if (!message.trim()) return;
+  if (!message.trim()) return;
 
-    try {
-      const res = await axios.post(
-        "https://deepslot-clean.onrender.com/api/ai",
-        {
-          message,
-        }
-      );
+  const userMessage = message;
 
-      setReply(res.data.reply);
-    } catch (err) {
-      setReply("Unable to contact AI.");
-    }
-  };
+  setMessages((prev) => [
+    ...prev,
+    { sender: "user", text: userMessage },
+  ]);
+
+  setMessage("");
+
+  try {
+    const res = await axios.post(
+      "https://deepslot-clean.onrender.com/api/ai",
+      {
+        message: userMessage,
+      }
+    );
+
+    setMessages((prev) => [
+      ...prev,
+      { sender: "bot", text: res.data.reply },
+    ]);
+  } catch {
+    setMessages((prev) => [
+      ...prev,
+      { sender: "bot", text: "Unable to contact AI." },
+    ]);
+  }
+};
 
   return (
     <>
@@ -49,11 +67,16 @@ export default function DeepSlotAI() {
               Ask AI
             </button>
 
-            {reply && (
-              <div className="reply">
-                {reply}
-              </div>
-            )}
+            <div className="messages">
+  {messages.map((msg, index) => (
+    <div
+      key={index}
+      className={msg.sender === "user" ? "user-msg" : "bot-msg"}
+    >
+      {msg.text}
+    </div>
+  ))}
+</div>
           </div>
         </div>
       )}
