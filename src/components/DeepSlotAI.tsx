@@ -57,11 +57,16 @@ export default function DeepSlotAI() {
           <div className="ai-body">
 
             <input
-              type="text"
-              placeholder="Ask anything..."
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-            />
+  type="text"
+  placeholder="Ask anything..."
+  value={message}
+  onChange={(e) => setMessage(e.target.value)}
+  onKeyDown={(e) => {
+    if (e.key === "Enter") {
+      askAI();
+    }
+  }}
+/>
 
             <button onClick={askAI}>
               Ask AI
