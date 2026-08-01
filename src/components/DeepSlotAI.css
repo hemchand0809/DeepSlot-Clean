@@ -108,3 +108,26 @@
   border-radius:8px;
   cursor:pointer;
 }
+
+.messages{
+    height:250px;
+    overflow-y:auto;
+    margin-top:15px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    padding-right:5px;
+}
+
+.messages::-webkit-scrollbar{
+    width:6px;
+}
+
+.messages::-webkit-scrollbar-thumb{
+    background:#2563eb;
+    border-radius:10px;
+}
+
+.messages::-webkit-scrollbar-track{
+    background:#f1f5f9;
+}
