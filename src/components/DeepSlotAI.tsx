@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import "./DeepSlotAI.css";
 
@@ -9,6 +9,14 @@ export default function DeepSlotAI() {
   const [messages, setMessages] = useState<
     { sender: "user" | "bot"; text: string }[]
   >([]);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+  messagesEndRef.current?.scrollIntoView({
+    behavior: "smooth",
+  });
+}, [messages]);
 
   const askAI = async () => {
   if (!message.trim()) return;
@@ -72,7 +80,7 @@ export default function DeepSlotAI() {
               Ask AI
             </button>
 
-            <div className="messages">
+      <div className="messages">
   {messages.map((msg, index) => (
     <div
       key={index}
@@ -81,6 +89,8 @@ export default function DeepSlotAI() {
       {msg.text}
     </div>
   ))}
+
+  <div ref={messagesEndRef}></div>
 </div>
           </div>
         </div>
