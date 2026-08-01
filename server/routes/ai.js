@@ -14,8 +14,8 @@ router.post("/", async (req, res) => {
       process.env.GEMINI_API_KEY?.substring(0, 10)
     );
 
-    const model = genAI.getGenerativeModel({
-  model: "...",
+   const model = genAI.getGenerativeModel({
+  model: "gemini-3.5-flash",
 });
 
     const prompt = `
