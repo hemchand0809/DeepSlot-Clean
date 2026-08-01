@@ -1,8 +1,28 @@
 import { useState } from "react";
+import axios from "axios";
 import "./DeepSlotAI.css";
 
 export default function DeepSlotAI() {
   const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [reply, setReply] = useState("");
+
+  const askAI = async () => {
+    if (!message.trim()) return;
+
+    try {
+      const res = await axios.post(
+        "https://deepslot-clean.onrender.com/api/ai",
+        {
+          message,
+        }
+      );
+
+      setReply(res.data.reply);
+    } catch (err) {
+      setReply("Unable to contact AI.");
+    }
+  };
 
   return (
     <>
@@ -17,21 +37,23 @@ export default function DeepSlotAI() {
           </div>
 
           <div className="ai-body">
-            <p>👋 Hello!</p>
 
-            <p>
-              I can help you with:
-            </p>
+            <input
+              type="text"
+              placeholder="Ask anything..."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
 
-            <button>📅 Book Appointment</button>
+            <button onClick={askAI}>
+              Ask AI
+            </button>
 
-            <button>📄 Required Documents</button>
-
-            <button>📍 Track Appointment</button>
-
-            <button>💳 Payment Help</button>
-
-            <button>📞 Contact Support</button>
+            {reply && (
+              <div className="reply">
+                {reply}
+              </div>
+            )}
           </div>
         </div>
       )}

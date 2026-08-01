@@ -1,4 +1,4 @@
-const { v4: uuidv4 } = require("uuid");
+const transporter const { v4: uuidv4 } = require("uuid");
 
 const QRCode = require("qrcode");
 const axios = require("axios");
@@ -14,10 +14,14 @@ const jwt = require('jsonwebtoken');
 const path = require('path');
 const fs = require('fs');
 
+const aiRoute = require("./routes/ai");
+
 const app = express();
 app.use(express.json());
 // Allow local frontend origins during development. Use permissive CORS for dev.
 app.use(cors({ origin: true }));
+
+app.use("/api/ai", aiRoute);
 
 const MONGO_URI = process.env.MONGO_URI;
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
