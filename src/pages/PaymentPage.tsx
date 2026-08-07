@@ -71,6 +71,8 @@ export default function PaymentPage() {
 
   const handlePayment = async () => {
   try {
+    setProcessing(true);
+
     // Create order from backend
     const { data } = await axios.post(
       "https://deepslot-clean.onrender.com/api/payment/create-order",
@@ -90,7 +92,7 @@ export default function PaymentPage() {
       handler: async function (response: any) {
         toast.success("Payment Successful!");
 
-        // Update payment table
+        // Update payment in Supabase
         await supabase
           .from("payments")
           .update({
@@ -100,7 +102,7 @@ export default function PaymentPage() {
           })
           .eq("appointment_id", appointmentId);
 
-        // Update appointment
+        // Confirm appointment
         await supabase
           .from("appointments")
           .update({
@@ -123,10 +125,13 @@ export default function PaymentPage() {
     const razorpay = new (window as any).Razorpay(options);
     razorpay.open();
 
-  } catch (err) {
-    console.error(err);
+  } catch (error) {
+    console.error(error);
     toast.error("Payment Failed");
+  } finally {
+    setProcessing(false);
   }
+};
 };
 
   if (loading) {
