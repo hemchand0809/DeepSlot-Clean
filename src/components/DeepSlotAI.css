@@ -131,4 +131,22 @@
 .messages::-webkit-scrollbar-track{
     background:#f1f5f9;
 }
+.typing {
+  color: #555;
+  font-style: italic;
+  animation: blink 1s infinite;
+}
 
+@keyframes blink {
+  0% {
+    opacity: 0.3;
+  }
+
+  50% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.3;
+  }
+}

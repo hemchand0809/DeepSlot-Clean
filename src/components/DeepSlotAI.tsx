@@ -10,6 +10,8 @@ export default function DeepSlotAI() {
     { sender: "user" | "bot"; text: string }[]
   >([]);
 
+  const [loading, setLoading] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,6 +37,7 @@ export default function DeepSlotAI() {
     setMessage("");
 
     try {
+      setLoading(true);
       const res = await axios.post(
         "https://deepslot-clean.onrender.com/api/ai",
         {
@@ -49,6 +52,7 @@ export default function DeepSlotAI() {
           text: res.data.reply,
         },
       ]);
+      setLoading(false);
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -57,6 +61,7 @@ export default function DeepSlotAI() {
           text: "Unable to contact AI.",
         },
       ]);
+      setLoading(false);
     }
   };
 
@@ -134,23 +139,23 @@ export default function DeepSlotAI() {
             {/* Chat */}
 
             <div className="messages">
+  {messages.map((msg, index) => (
+    <div
+      key={index}
+      className={msg.sender === "user" ? "user-msg" : "bot-msg"}
+    >
+      {msg.text}
+    </div>
+  ))}
 
-              {messages.map((msg, index) => (
-                <div
-                  key={index}
-                  className={
-                    msg.sender === "user"
-                      ? "user-msg"
-                      : "bot-msg"
-                  }
-                >
-                  {msg.text}
-                </div>
-              ))}
+  {loading && (
+    <div className="bot-msg typing">
+      🤖 DeepSlot AI is typing...
+    </div>
+  )}
 
-              <div ref={messagesEndRef}></div>
-
-            </div>
+  <div ref={messagesEndRef}></div>
+</div>
 
             {/* Input */}
 
