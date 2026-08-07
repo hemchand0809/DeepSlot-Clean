@@ -224,37 +224,38 @@ function AppRoutes() {
     </Routes>
   );
 }
+function AppContent() {
+  const { profile } = useAuth();
+
+  const showAI = profile?.role === "citizen";
+
+  return (
+    <>
+      <AppRoutes />
+
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 4000,
+          style: {
+            background: "var(--toast-bg, #fff)",
+            color: "var(--toast-color, #1f2937)",
+            borderRadius: "12px",
+            boxShadow: "0 10px 25px -5px rgba(0,0,0,0.1)",
+          },
+        }}
+      />
+
+      {showAI && <DeepSlotAI />}
+    </>
+  );
+}
 
 function App() {
   return (
     <Router>
       <AuthProvider>
-        <AppRoutes />
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 4000,
-            style: {
-              background: 'var(--toast-bg, #fff)',
-              color: 'var(--toast-color, #1f2937)',
-              borderRadius: '12px',
-              boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
-            },
-            success: {
-              iconTheme: {
-                primary: '#10b981',
-                secondary: '#fff',
-              },
-            },
-            error: {
-              iconTheme: {
-                primary: '#ef4444',
-                secondary: '#fff',
-              },
-            },
-          }}
-        />
-        <DeepSlotAI />
+        <AppContent />
       </AuthProvider>
     </Router>
   );
