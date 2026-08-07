@@ -89,24 +89,32 @@
 
 .ai-input{
   display:flex;
+  gap:10px;
   margin-top:10px;
-  gap:8px;
 }
 
 .ai-input input{
   flex:1;
-  padding:10px;
-  border:1px solid #ccc;
-  border-radius:8px;
+  padding:12px;
+  border:1px solid #d1d5db;
+  border-radius:10px;
+  font-size:15px;
 }
 
 .ai-input button{
-  padding:10px 15px;
+  width:110px;
+  padding:12px;
   border:none;
+  border-radius:10px;
   background:#2563eb;
-  color:white;
-  border-radius:8px;
+  color:#fff;
+  font-weight:600;
   cursor:pointer;
+  transition:0.3s;
+}
+
+.ai-input button:hover{
+  background:#1d4ed8;
 }
 
 .messages{
