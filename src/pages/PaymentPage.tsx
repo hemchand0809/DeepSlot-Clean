@@ -59,15 +59,17 @@ export default function PaymentPage() {
         .maybeSingle();
 
       if (paymentData) {
-        setPayment(paymentData as Payment);
-      }
-    } catch (error) {
-      console.error('Error fetching appointment:', error);
-      toast.error('Failed to load appointment');
-    } finally {
-      setLoading(false);
-    }
-  }
+  setPayment(paymentData as Payment);
+}
+
+} catch (error) {
+  console.error("Error fetching appointment:", error);
+  toast.error("Failed to load appointment");
+} finally {
+  setLoading(false);
+}
+}
+  
 
   const handlePayment = async () => {
   try {
@@ -132,12 +134,12 @@ export default function PaymentPage() {
     setProcessing(false);
   }
 };
-};
+
 
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
+        Loading...
       </div>
     );
   }
