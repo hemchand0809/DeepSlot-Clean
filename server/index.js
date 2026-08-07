@@ -1,4 +1,5 @@
-
+require("dotenv").config();
+const paymentRoutes = require("./routes/payment");
 
 const { v4: uuidv4 } = require("uuid");
 const QRCode = require("qrcode");
@@ -7,7 +8,7 @@ const nodemailer = require("nodemailer");
 const axios = require("axios");
 
 
-require("dotenv").config();
+
 
 const express = require('express');
 const mongoose = require('mongoose');
@@ -34,6 +35,7 @@ const transporter = nodemailer.createTransport({
 app.use(cors({ origin: true }));
 
 app.use("/api/ai", aiRoute);
+app.use("/api/payment", paymentRoutes);
 
 const MONGO_URI = process.env.MONGO_URI;
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';

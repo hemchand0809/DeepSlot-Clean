@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -69,53 +70,64 @@ export default function PaymentPage() {
   }
 
   const handlePayment = async () => {
-    setProcessing(true);
+  try {
+    // Create order from backend
+    const { data } = await axios.post(
+      "https://deepslot-clean.onrender.com/api/payment/create-order",
+      {
+        amount: appointment?.service?.fee,
+      }
+    );
 
-    // Simulate payment processing
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const options = {
+      key: import.meta.env.VITE_RAZORPAY_KEY,
+      amount: data.order.amount,
+      currency: data.order.currency,
+      name: "DeepSlot",
+      description: "Property Registration Appointment",
+      order_id: data.order.id,
 
-    try {
-      const transactionId = `TXN${Date.now()}${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+      handler: async function (response: any) {
+        toast.success("Payment Successful!");
 
-      // Update payment status
-      const { error: paymentError } = await supabase
-        .from('payments')
-        .update({
-          status: 'completed',
-          transaction_id: transactionId,
-          paid_at: new Date().toISOString(),
-        })
-        .eq('appointment_id', appointmentId);
+        // Update payment table
+        await supabase
+          .from("payments")
+          .update({
+            status: "completed",
+            transaction_id: response.razorpay_payment_id,
+            paid_at: new Date().toISOString(),
+          })
+          .eq("appointment_id", appointmentId);
 
-      if (paymentError) throw paymentError;
+        // Update appointment
+        await supabase
+          .from("appointments")
+          .update({
+            status: "confirmed",
+          })
+          .eq("id", appointmentId);
 
-      // Update appointment status
-      const { error: appointmentError } = await supabase
-        .from('appointments')
-        .update({ status: 'confirmed' })
-        .eq('id', appointmentId);
+        navigate(`/appointment/${appointmentId}`);
+      },
 
-      if (appointmentError) throw appointmentError;
+      prefill: {
+        name: "Citizen",
+      },
 
-      // Create notification
-      await supabase.from('notifications').insert({
-        user_id: appointment?.user_id,
-        title: 'Appointment Confirmed',
-        message: `Your appointment ${appointment?.booking_id} has been confirmed. Please arrive 15 minutes early.`,
-        type: 'booking',
-        reference_id: appointment?.id,
-        reference_type: 'appointment',
-      });
+      theme: {
+        color: "#2563eb",
+      },
+    };
 
-      toast.success('Payment successful!');
-      navigate(`/appointment/${appointmentId}`);
-    } catch (error: any) {
-      console.error('Payment error:', error);
-      toast.error(error.message || 'Payment failed');
-    } finally {
-      setProcessing(false);
-    }
-  };
+    const razorpay = new (window as any).Razorpay(options);
+    razorpay.open();
+
+  } catch (err) {
+    console.error(err);
+    toast.error("Payment Failed");
+  }
+};
 
   if (loading) {
     return (
