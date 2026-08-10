@@ -125,41 +125,49 @@ export default function BookAppointmentPage() {
     // MERN API FLOW
     // =====================================================
     if (isMernApi) {
-      const result = await createAppointment({
-        booking_id: bookingId,
-        user_id: profile.id,
-        office_id: selectedOffice.id,
-        service_id: selectedService.id,
-        slot_id: selectedSlot.id,
+  const result = await createAppointment({
+    booking_id: bookingId,
+    user_id: profile.id,
+    office_id: selectedOffice.id,
+    service_id: selectedService.id,
+    slot_id: selectedSlot.id,
+    status: "payment_pending",
+    scheduled_date: selectedSlot.date,
+    scheduled_time: selectedSlot.start_time,
+    qr_code: qrData,
+    notes,
+  });
 
-        // IMPORTANT:
-        // Appointment stays pending until Razorpay payment succeeds
-        status: "payment_pending",
+  console.log("========== CREATE APPOINTMENT RESULT ==========");
+  console.log(result);
+  console.log("===============================================");
 
-        scheduled_date: selectedSlot.date,
-        scheduled_time: selectedSlot.start_time,
-        qr_code: qrData,
-        notes,
-      });
+  const appointmentId =
+    result?.id ||
+    result?._id ||
+    result?.appointmentId ||
+    result?.appointment?.id ||
+    result?.appointment?._id ||
+    result?.data?.id ||
+    result?.data?._id;
 
-      console.log("Created appointment:", result);
+  console.log("APPOINTMENT ID:", appointmentId);
 
-      // Get appointment ID from API response
-      const appointmentId =
-        result?.id || result?.appointment?.id || result?.data?.id;
+  if (!appointmentId) {
+    throw new Error(
+      "Appointment created, but appointment ID was not returned by the server."
+    );
+  }
 
-      if (!appointmentId) {
-        console.error("Create appointment response:", result);
-        throw new Error("Appointment ID was not returned by the server");
-      }
+  toast.success("Booking successful. Proceeding to payment...");
 
-      toast.success("Appointment created. Proceeding to payment...");
+  console.log("NAVIGATING TO PAYMENT PAGE...");
+  console.log(`/payment/${appointmentId}`);
 
-      // GO TO PAYMENT PAGE
-      navigate(`/payment/${appointmentId}`);
+  navigate(`/payment/${appointmentId}`);
 
-      return;
-    }
+  return;
+}
 
     // =====================================================
     // SUPABASE FLOW
