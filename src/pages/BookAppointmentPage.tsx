@@ -114,115 +114,98 @@ export default function BookAppointmentPage() {
 
     const qrData = `${bookingId}-${Date.now()}-${profile.id.substring(0, 8)}`;
 
-    const successMessage = `Appointment created successfully for ${
-      selectedService.name
-    } at ${selectedOffice.name} on ${format(
-      new Date(selectedSlot.date),
-      "dd MMM yyyy"
-    )} at ${selectedSlot.start_time}.`;
-
     // =====================================================
     // MERN API FLOW
     // =====================================================
     if (isMernApi) {
-  const result = await createAppointment({
-    booking_id: bookingId,
-    user_id: profile.id,
-    office_id: selectedOffice.id,
-    service_id: selectedService.id,
-    slot_id: selectedSlot.id,
-    status: "payment_pending",
-    scheduled_date: selectedSlot.date,
-    scheduled_time: selectedSlot.start_time,
-    qr_code: qrData,
-    notes,
-  });
+      console.log("MERN API FLOW STARTED");
 
-  console.log("========== CREATE APPOINTMENT RESULT ==========");
-  console.log(result);
-  console.log("===============================================");
-
-  const appointmentId =
-    result?.id ||
-    result?._id ||
-    result?.appointmentId ||
-    result?.appointment?.id ||
-    result?.appointment?._id ||
-    result?.data?.id ||
-    result?.data?._id;
-
-  console.log("APPOINTMENT ID:", appointmentId);
-
-  if (!appointmentId) {
-    throw new Error(
-      "Appointment created, but appointment ID was not returned by the server."
-    );
-  }
-
-  toast.success("Booking successful. Proceeding to payment...");
-
-  console.log("NAVIGATING TO PAYMENT PAGE...");
-  console.log(`/payment/${appointmentId}`);
-
-  navigate(`/payment/${appointmentId}`);
-
-  return;
-}
-
-    // =====================================================
-    // SUPABASE FLOW
-    // =====================================================
-
-    const { data: appointment, error: appointmentError } = await supabase
-      .from("appointments")
-      .insert({
+      const result = await createAppointment({
         booking_id: bookingId,
         user_id: profile.id,
         office_id: selectedOffice.id,
         service_id: selectedService.id,
         slot_id: selectedSlot.id,
-
-        // IMPORTANT:
-        // Do NOT confirm appointment before payment
         status: "payment_pending",
-
         scheduled_date: selectedSlot.date,
         scheduled_time: selectedSlot.start_time,
         qr_code: qrData,
         notes,
-      })
-      .select()
-      .single();
+      });
+
+      console.log("========== CREATE APPOINTMENT RESULT ==========");
+      console.log(result);
+      console.log("===============================================");
+
+      const appointmentId =
+        result?.id ||
+        result?._id ||
+        result?.appointmentId ||
+        result?.appointment?.id ||
+        result?.appointment?._id ||
+        result?.data?.id ||
+        result?.data?._id ||
+        result?.data?.appointment?.id;
+
+      console.log("APPOINTMENT ID:", appointmentId);
+
+      if (!appointmentId) {
+        throw new Error(
+          "Appointment created, but appointment ID was not returned."
+        );
+      }
+
+      console.log(
+        "NAVIGATING TO PAYMENT:",
+        `/payment/${appointmentId}`
+      );
+
+      toast.success("Booking created. Proceeding to payment...");
+
+      navigate(`/payment/${appointmentId}`);
+
+      return;
+    }
+
+    // =====================================================
+    // SUPABASE FLOW
+    // =====================================================
+
+    console.log("SUPABASE FLOW STARTED");
+
+    const { data: appointment, error: appointmentError } =
+      await supabase
+        .from("appointments")
+        .insert({
+          booking_id: bookingId,
+          user_id: profile.id,
+          office_id: selectedOffice.id,
+          service_id: selectedService.id,
+          slot_id: selectedSlot.id,
+          status: "payment_pending",
+          scheduled_date: selectedSlot.date,
+          scheduled_time: selectedSlot.start_time,
+          qr_code: qrData,
+          notes,
+        })
+        .select()
+        .single();
 
     if (appointmentError) {
       throw appointmentError;
     }
 
-    if (!appointment) {
-      throw new Error("Appointment was not created");
-    }
+    console.log("SUPABASE APPOINTMENT CREATED:", appointment);
 
-    console.log("Created appointment:", appointment);
-
-    // =====================================================
-    // UPDATE SLOT BOOKED COUNT
-    // =====================================================
-
-    const { error: slotError } = await supabase
+    // Update slot booked count
+    await supabase
       .from("slots")
       .update({
         booked_count: selectedSlot.booked_count + 1,
       })
       .eq("id", selectedSlot.id);
 
-    if (slotError) {
-      console.error("Slot update error:", slotError);
-    }
-
-    // =====================================================
-    // CREATE PAYMENT RECORD
-    // =====================================================
-
+    // Create payment record
     const { error: paymentError } = await supabase
       .from("payments")
       .insert({
@@ -231,8 +214,6 @@ export default function BookAppointmentPage() {
         amount: selectedService.fee,
         currency: "INR",
         payment_method: "online",
-
-        // Payment has NOT happened yet
         status: "pending",
       });
 
@@ -241,19 +222,16 @@ export default function BookAppointmentPage() {
     }
 
     console.log(
-      "Payment record created. Going to payment page:",
-      appointment.id
+      "NAVIGATING TO PAYMENT:",
+      `/payment/${appointment.id}`
     );
 
-    toast.success("Appointment created. Proceeding to payment...");
-
-    // =====================================================
-    // GO TO PAYMENT PAGE
-    // =====================================================
+    toast.success("Booking created. Proceeding to payment...");
 
     navigate(`/payment/${appointment.id}`);
+
   } catch (error: any) {
-    console.error("Error booking appointment:", error);
+    console.error("ERROR BOOKING APPOINTMENT:", error);
 
     toast.error(
       error?.message || "Failed to book appointment"
@@ -262,6 +240,7 @@ export default function BookAppointmentPage() {
     setLoading(false);
   }
 };
+
 
   const renderStepContent = () => {
     switch (currentStep) {
