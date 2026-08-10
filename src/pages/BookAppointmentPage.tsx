@@ -114,9 +114,9 @@ export default function BookAppointmentPage() {
 
     const qrData = `${bookingId}-${Date.now()}-${profile.id.substring(0, 8)}`;
 
-    // =====================================================
+    // ================================
     // MERN API FLOW
-    // =====================================================
+    // ================================
     if (isMernApi) {
       console.log("MERN API FLOW STARTED");
 
@@ -133,9 +133,7 @@ export default function BookAppointmentPage() {
         notes,
       });
 
-      console.log("========== CREATE APPOINTMENT RESULT ==========");
-      console.log(result);
-      console.log("===============================================");
+      console.log("CREATE APPOINTMENT RESULT:", result);
 
       const appointmentId =
         result?.id ||
@@ -144,8 +142,7 @@ export default function BookAppointmentPage() {
         result?.appointment?.id ||
         result?.appointment?._id ||
         result?.data?.id ||
-        result?.data?._id ||
-        result?.data?.appointment?.id;
+        result?.data?._id;
 
       console.log("APPOINTMENT ID:", appointmentId);
 
@@ -162,15 +159,14 @@ export default function BookAppointmentPage() {
 
       toast.success("Booking created. Proceeding to payment...");
 
-      navigate(`/payment/${appointmentId}`);
+      window.location.href = `/payment/${appointmentId}`;
 
       return;
     }
 
-    // =====================================================
+    // ================================
     // SUPABASE FLOW
-    // =====================================================
-
+    // ================================
     console.log("SUPABASE FLOW STARTED");
 
     const { data: appointment, error: appointmentError } =
@@ -197,7 +193,6 @@ export default function BookAppointmentPage() {
 
     console.log("SUPABASE APPOINTMENT CREATED:", appointment);
 
-    // Update slot booked count
     await supabase
       .from("slots")
       .update({
@@ -205,7 +200,6 @@ export default function BookAppointmentPage() {
       })
       .eq("id", selectedSlot.id);
 
-    // Create payment record
     const { error: paymentError } = await supabase
       .from("payments")
       .insert({
@@ -228,7 +222,7 @@ export default function BookAppointmentPage() {
 
     toast.success("Booking created. Proceeding to payment...");
 
-    navigate(`/payment/${appointment.id}`);
+    window.location.href = `/payment/${appointment.id}`;
 
   } catch (error: any) {
     console.error("ERROR BOOKING APPOINTMENT:", error);
