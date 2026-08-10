@@ -46,14 +46,22 @@ export default function PaymentPage() {
         `)
         .eq("id", appointmentId)
         .maybeSingle();
+       console.log("PAYMENT PAGE LOADED");
+       console.log("APPOINTMENT ID:", appointmentId);
+       console.log("APPOINTMENT DATA:", data);
+       console.log("APPOINTMENT ERROR:", error);
 
       if (error) throw error;
 
       if (!data) {
-        toast.error("Appointment not found");
-        navigate("/dashboard");
-        return;
-      }
+  console.log("❌ APPOINTMENT NOT FOUND");
+  console.log("Appointment ID:", appointmentId);
+
+  toast.error("Appointment not found");
+
+  setLoading(false);
+  return;
+}
 
       setAppointment(
         data as Appointment & {
