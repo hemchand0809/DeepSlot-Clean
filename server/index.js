@@ -377,32 +377,47 @@ app.get('/api/slots', (req, res) => {
 
   res.json(filtered);
 });
-
-app.get('/api/appointments', authMiddleware, async (req, res) => {
+  // Get single appointment by ID
+app.get('/api/appointments/:id', authMiddleware, async (req, res) => {
   try {
-    const user = useMongoose
-      ? await User.findById(req.user.id).select('-passwordHash')
-      : await dbFile.findUserById(req.user.id);
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    const appointmentId = String(req.params.id);
 
     const appointments = readData(APPOINTMENTS_FILE);
-    let results = [];
 
-    if (user.role === 'officer') {
-      if (user.officeId) {
-        results = appointments.filter((appt) => appt.office_id === user.officeId);
-      } else {
-        results = appointments;
-      }
-    } else {
-      results = appointments.filter((appt) => appt.user_id === user.id);
+    const appointment = appointments.find(
+      (appt) => String(appt.id) === appointmentId
+    );
+
+    if (!appointment) {
+      return res.status(404).json({
+        error: 'Appointment not found'
+      });
     }
 
-    const enriched = results.map(enrichAppointment);
+    // Make sure the appointment belongs to the logged-in user
+    if (String(appointment.user_id) !== String(req.user.id)) {
+      return res.status(403).json({
+        error: 'Unauthorized access to appointment'
+      });
+    }
+
+    const enriched = enrichAppointment(appointment);
+
+    console.log('========== PAYMENT APPOINTMENT ==========');
+    console.log('Appointment ID:', appointment.id);
+    console.log('Service ID:', appointment.service_id);
+    console.log('Service:', enriched.service);
+    console.log('Service Fee:', enriched.service?.fee);
+    console.log('==========================================');
+
     res.json(enriched);
+
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Server error' });
+    console.error('Error fetching appointment:', err);
+
+    res.status(500).json({
+      error: 'Server error'
+    });
   }
 });
 

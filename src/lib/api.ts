@@ -16,20 +16,26 @@ function buildUrl(path: string, params: Record<string, string | undefined> = {})
   return url.toString();
 }
 
-async function apiGet<T>(path: string, params: Record<string, string | undefined> = {}) {
+async function apiGet<T>(
+  path: string,
+  params: Record<string, string | undefined> = {}
+): Promise<T> {
   const res = await fetch(buildUrl(path, params), {
     headers: {
       Authorization: `Bearer ${getToken()}`,
     },
   });
+
   const data = await res.json();
+
   if (!res.ok) {
     throw new Error(data.error || 'API request failed');
   }
+
   return data as T;
 }
 
-async function apiPost<T>(path: string, body: any) {
+async function apiPost<T>(path: string, body: any): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
     headers: {
@@ -38,10 +44,13 @@ async function apiPost<T>(path: string, body: any) {
     },
     body: JSON.stringify(body),
   });
+
   const data = await res.json();
+
   if (!res.ok) {
     throw new Error(data.error || 'API request failed');
   }
+
   return data as T;
 }
 
@@ -139,17 +148,24 @@ export async function fetchMyAppointments(): Promise<Appointment[]> {
   return apiGet<Appointment[]>('/api/appointments');
 }
 
-export async function fetchAppointmentById(id: string): Promise<Appointment> {
+export async function fetchAppointmentById(
+  id: string
+): Promise<Appointment> {
   if (!isMern) {
     const { data, error } = await supabase
       .from('appointments')
-      .select('*, office:offices(*), service:services(*), profile:profiles!appointments_user_id_fkey(*)')
+      .select(
+        '*, office:offices(*), service:services(*), profile:profiles!appointments_user_id_fkey(*)'
+      )
       .eq('id', id)
       .single();
+
     if (error) throw error;
+
     return data as Appointment;
   }
-  return apiGet<Appointment[]>(`/api/appointments`, { appointment_id: id }).then((items) => items[0]);
+
+  return apiGet<Appointment>(`/api/appointments/${id}`);
 }
 
 export async function fetchOfficeById(officeId: string): Promise<Office | null> {
