@@ -98,85 +98,162 @@ export default function BookAppointmentPage() {
   };
 
   const handleConfirmBooking = async () => {
-    if (!selectedOffice || !selectedService || !selectedSlot || !profile) {
-      toast.error('Please complete all selections');
+  if (!selectedOffice || !selectedService || !selectedSlot || !profile) {
+    toast.error("Please complete all selections");
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const year = new Date().getFullYear();
+
+    const bookingId = isMernApi
+      ? `DS-${year}-${Date.now()}`
+      : `DS-${year}-${selectedOffice.id}-${selectedSlot.id}`;
+
+    const qrData = `${bookingId}-${Date.now()}-${profile.id.substring(0, 8)}`;
+
+    const successMessage = `Appointment created successfully for ${
+      selectedService.name
+    } at ${selectedOffice.name} on ${format(
+      new Date(selectedSlot.date),
+      "dd MMM yyyy"
+    )} at ${selectedSlot.start_time}.`;
+
+    // =====================================================
+    // MERN API FLOW
+    // =====================================================
+    if (isMernApi) {
+      const result = await createAppointment({
+        booking_id: bookingId,
+        user_id: profile.id,
+        office_id: selectedOffice.id,
+        service_id: selectedService.id,
+        slot_id: selectedSlot.id,
+
+        // IMPORTANT:
+        // Appointment stays pending until Razorpay payment succeeds
+        status: "payment_pending",
+
+        scheduled_date: selectedSlot.date,
+        scheduled_time: selectedSlot.start_time,
+        qr_code: qrData,
+        notes,
+      });
+
+      console.log("Created appointment:", result);
+
+      // Get appointment ID from API response
+      const appointmentId =
+        result?.id || result?.appointment?.id || result?.data?.id;
+
+      if (!appointmentId) {
+        console.error("Create appointment response:", result);
+        throw new Error("Appointment ID was not returned by the server");
+      }
+
+      toast.success("Appointment created. Proceeding to payment...");
+
+      // GO TO PAYMENT PAGE
+      navigate(`/payment/${appointmentId}`);
+
       return;
     }
 
-    setLoading(true);
+    // =====================================================
+    // SUPABASE FLOW
+    // =====================================================
 
-    try {
-      const year = new Date().getFullYear();
-      const bookingId = isMernApi
-        ? `DS-${year}-${Date.now()}`
-        : `DS-${year}-${selectedOffice.id}-${selectedSlot.id}`;
-      const qrData = `${bookingId}-${Date.now()}-${profile.id.substring(0, 8)}`;
-      const successMessage = `You have successfully booked an appointment for ${selectedService.name} at ${selectedOffice.name} on ${format(new Date(selectedSlot.date), 'dd MMM yyyy')} at ${selectedSlot.start_time}.`;
+    const { data: appointment, error: appointmentError } = await supabase
+      .from("appointments")
+      .insert({
+        booking_id: bookingId,
+        user_id: profile.id,
+        office_id: selectedOffice.id,
+        service_id: selectedService.id,
+        slot_id: selectedSlot.id,
 
-      if (isMernApi) {
-        const result = await createAppointment({
-          booking_id: bookingId,
-          user_id: profile.id,
-          office_id: selectedOffice.id,
-          service_id: selectedService.id,
-          slot_id: selectedSlot.id,
-          status: 'payment_pending',
-          scheduled_date: selectedSlot.date,
-          scheduled_time: selectedSlot.start_time,
-          qr_code: qrData,
-          notes,
-        });
+        // IMPORTANT:
+        // Do NOT confirm appointment before payment
+        status: "payment_pending",
 
-        toast.success(successMessage);
-        navigate(`/payment/${result.id}`);
-        return;
-      }
+        scheduled_date: selectedSlot.date,
+        scheduled_time: selectedSlot.start_time,
+        qr_code: qrData,
+        notes,
+      })
+      .select()
+      .single();
 
-      const bookingIdValue = bookingId;
-      const { data: appointment, error: appointmentError } = await supabase
-        .from('appointments')
-        .insert({
-          booking_id: bookingIdValue,
-          user_id: profile.id,
-          office_id: selectedOffice.id,
-          service_id: selectedService.id,
-          slot_id: selectedSlot.id,
-          status: 'payment_pending',
-          scheduled_date: selectedSlot.date,
-          scheduled_time: selectedSlot.start_time,
-          qr_code: qrData,
-          notes,
-        })
-        .select()
-        .single();
+    if (appointmentError) {
+      throw appointmentError;
+    }
 
-      if (appointmentError) throw appointmentError;
+    if (!appointment) {
+      throw new Error("Appointment was not created");
+    }
 
-      // Update slot booked count
-      await supabase
-        .from('slots')
-        .update({ booked_count: selectedSlot.booked_count + 1 })
-        .eq('id', selectedSlot.id);
+    console.log("Created appointment:", appointment);
 
-      // Create payment record
-      await supabase.from('payments').insert({
+    // =====================================================
+    // UPDATE SLOT BOOKED COUNT
+    // =====================================================
+
+    const { error: slotError } = await supabase
+      .from("slots")
+      .update({
+        booked_count: selectedSlot.booked_count + 1,
+      })
+      .eq("id", selectedSlot.id);
+
+    if (slotError) {
+      console.error("Slot update error:", slotError);
+    }
+
+    // =====================================================
+    // CREATE PAYMENT RECORD
+    // =====================================================
+
+    const { error: paymentError } = await supabase
+      .from("payments")
+      .insert({
         appointment_id: appointment.id,
         user_id: profile.id,
         amount: selectedService.fee,
-        currency: 'INR',
-        payment_method: 'online',
-        status: 'pending',
+        currency: "INR",
+        payment_method: "online",
+
+        // Payment has NOT happened yet
+        status: "pending",
       });
 
-      toast.success(successMessage);
-      navigate(`/payment/${appointment.id}`);
-    } catch (error: any) {
-      console.error('Error booking appointment:', error);
-      toast.error(error.message || 'Failed to book appointment');
-    } finally {
-      setLoading(false);
+    if (paymentError) {
+      throw paymentError;
     }
-  };
+
+    console.log(
+      "Payment record created. Going to payment page:",
+      appointment.id
+    );
+
+    toast.success("Appointment created. Proceeding to payment...");
+
+    // =====================================================
+    // GO TO PAYMENT PAGE
+    // =====================================================
+
+    navigate(`/payment/${appointment.id}`);
+  } catch (error: any) {
+    console.error("Error booking appointment:", error);
+
+    toast.error(
+      error?.message || "Failed to book appointment"
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
   const renderStepContent = () => {
     switch (currentStep) {
