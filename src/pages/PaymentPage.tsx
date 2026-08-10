@@ -71,48 +71,73 @@ export default function PaymentPage() {
 }
   
 
-  const handlePayment = async () => {
+const handlePayment = async () => {
+  if (!appointment?.service?.fee) {
+    toast.error("Payment amount not available");
+    return;
+  }
+
   try {
     setProcessing(true);
 
-    // Create order from backend
+    // Create Razorpay order through your backend
     const { data } = await axios.post(
       "https://deepslot-clean.onrender.com/api/payment/create-order",
       {
-        amount: appointment?.service?.fee,
+        amount: appointment.service.fee,
       }
     );
 
+    if (!data?.order?.id) {
+      throw new Error("Unable to create payment order");
+    }
+
+    // Razorpay checkout configuration
     const options = {
       key: import.meta.env.VITE_RAZORPAY_KEY,
+
       amount: data.order.amount,
       currency: data.order.currency,
       name: "DeepSlot",
       description: "Property Registration Appointment",
+
       order_id: data.order.id,
 
       handler: async function (response: any) {
-        toast.success("Payment Successful!");
+        try {
+          // Payment completed successfully
+          const { error: paymentError } = await supabase
+            .from("payments")
+            .update({
+              status: "completed",
+              transaction_id: response.razorpay_payment_id,
+              paid_at: new Date().toISOString(),
+            })
+            .eq("appointment_id", appointmentId);
 
-        // Update payment in Supabase
-        await supabase
-          .from("payments")
-          .update({
-            status: "completed",
-            transaction_id: response.razorpay_payment_id,
-            paid_at: new Date().toISOString(),
-          })
-          .eq("appointment_id", appointmentId);
+          if (paymentError) {
+            throw paymentError;
+          }
 
-        // Confirm appointment
-        await supabase
-          .from("appointments")
-          .update({
-            status: "confirmed",
-          })
-          .eq("id", appointmentId);
+          // Confirm appointment
+          const { error: appointmentError } = await supabase
+            .from("appointments")
+            .update({
+              status: "confirmed",
+            })
+            .eq("id", appointmentId);
 
-        navigate(`/appointment/${appointmentId}`);
+          if (appointmentError) {
+            throw appointmentError;
+          }
+
+          toast.success("Payment successful!");
+
+          navigate(`/appointment/${appointmentId}`);
+        } catch (error) {
+          console.error("Payment update error:", error);
+          toast.error("Payment completed, but appointment update failed.");
+        }
       },
 
       prefill: {
@@ -124,12 +149,131 @@ export default function PaymentPage() {
       },
     };
 
-    const razorpay = new (window as any).Razorpay(options);
-    razorpay.open();
+    // Check Razorpay script
+    if (!(window as any).Razorpay) {
+      toast.error("Razorpay Checkout is not loaded.");
+      return;
+    }
 
-  } catch (error) {
-    console.error(error);
-    toast.error("Payment Failed");
+    const razorpay = new (window as any).Razorpay(options);
+
+    razorpay.on("payment.failed", function (response: any) {
+      console.error("Payment failed:", response.error);
+      toast.error("Payment failed. Please try again.");
+    });
+
+    razorpay.open();
+  } catch (error: any) {
+    console.error("Payment error:", error);
+
+    toast.error(
+      error?.response?.data?.error ||
+        error?.message ||
+        "Unable to start payment"
+    );
+  } finally {
+    setProcessing(false);
+  }
+};const handlePayment = async () => {
+  if (!appointment?.service?.fee) {
+    toast.error("Payment amount not available");
+    return;
+  }
+
+  try {
+    setProcessing(true);
+
+    // Create Razorpay order through your backend
+    const { data } = await axios.post(
+      "https://deepslot-clean.onrender.com/api/payment/create-order",
+      {
+        amount: appointment.service.fee,
+      }
+    );
+
+    if (!data?.order?.id) {
+      throw new Error("Unable to create payment order");
+    }
+
+    // Razorpay checkout configuration
+    const options = {
+      key: import.meta.env.VITE_RAZORPAY_KEY,
+
+      amount: data.order.amount,
+      currency: data.order.currency,
+      name: "DeepSlot",
+      description: "Property Registration Appointment",
+
+      order_id: data.order.id,
+
+      handler: async function (response: any) {
+        try {
+          // Payment completed successfully
+          const { error: paymentError } = await supabase
+            .from("payments")
+            .update({
+              status: "completed",
+              transaction_id: response.razorpay_payment_id,
+              paid_at: new Date().toISOString(),
+            })
+            .eq("appointment_id", appointmentId);
+
+          if (paymentError) {
+            throw paymentError;
+          }
+
+          // Confirm appointment
+          const { error: appointmentError } = await supabase
+            .from("appointments")
+            .update({
+              status: "confirmed",
+            })
+            .eq("id", appointmentId);
+
+          if (appointmentError) {
+            throw appointmentError;
+          }
+
+          toast.success("Payment successful!");
+
+          navigate(`/appointment/${appointmentId}`);
+        } catch (error) {
+          console.error("Payment update error:", error);
+          toast.error("Payment completed, but appointment update failed.");
+        }
+      },
+
+      prefill: {
+        name: "Citizen",
+      },
+
+      theme: {
+        color: "#2563eb",
+      },
+    };
+
+    // Check Razorpay script
+    if (!(window as any).Razorpay) {
+      toast.error("Razorpay Checkout is not loaded.");
+      return;
+    }
+
+    const razorpay = new (window as any).Razorpay(options);
+
+    razorpay.on("payment.failed", function (response: any) {
+      console.error("Payment failed:", response.error);
+      toast.error("Payment failed. Please try again.");
+    });
+
+    razorpay.open();
+  } catch (error: any) {
+    console.error("Payment error:", error);
+
+    toast.error(
+      error?.response?.data?.error ||
+        error?.message ||
+        "Unable to start payment"
+    );
   } finally {
     setProcessing(false);
   }
