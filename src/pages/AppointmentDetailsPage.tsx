@@ -411,11 +411,13 @@ export default function AppointmentDetailsPage() {
       </motion.div>
 
       {/* Print-only Footer */}
-      <div className="hidden print:block mt-8 text-center text-sm text-secondary-500">
-        <p>Generated from DeepSlot - Smart Property Registration Portal</p>
-        <p>Government of Andhra Pradesh</p>
-        <p>{format(new Date(), 'MMM dd, yyyy HH:mm')}</p>
-      </div>
+      {/* Print-only Footer */}
+<div className="hidden print:block mt-8 text-center text-sm text-secondary-500">
+  <p>Generated from DeepSlot - Smart Property Registration Portal</p>
+  <p>Government of Andhra Pradesh</p>
+  <p>Developed by Sadamsetty Hemchand</p>
+  <p>{format(new Date(), 'MMM dd, yyyy HH:mm')}</p>
+</div>
     </div>
   );
 }
