@@ -151,6 +151,7 @@ export async function fetchMyAppointments(): Promise<Appointment[]> {
 export async function fetchAppointmentById(
   id: string
 ): Promise<Appointment> {
+
   if (!isMern) {
     const { data, error } = await supabase
       .from('appointments')
@@ -165,7 +166,18 @@ export async function fetchAppointmentById(
     return data as Appointment;
   }
 
-  return apiGet<Appointment>(`/api/appointments/${id}`);
+  const items = await apiGet<Appointment[]>(
+    '/api/appointments',
+    {
+      appointment_id: id
+    }
+  );
+
+  if (!items.length) {
+    throw new Error('Appointment not found');
+  }
+
+  return items[0];
 }
 
 export async function fetchOfficeById(officeId: string): Promise<Office | null> {

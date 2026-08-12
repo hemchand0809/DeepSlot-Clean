@@ -176,17 +176,32 @@ function getUserById(id) {
 }
 
 function enrichAppointment(appointment) {
-  const office = readData(path.join(DATA_DIR, 'offices.json')).find((o) => o.id === appointment.office_id) || null;
-  const service = readData(SERVICES_FILE).find((s) => s.id === appointment.service_id) || null;
+
+  const office = readData(
+    path.join(DATA_DIR, 'offices.json')
+  ).find(
+    (o) => String(o.id) === String(appointment.office_id)
+  ) || null;
+
+  const service = readData(
+    SERVICES_FILE
+  ).find(
+    (s) => String(s.id) === String(appointment.service_id)
+  ) || null;
+
   const profile = getUserById(appointment.user_id);
 
-  console.log("Profile Found:", profile);
-  
+  console.log("Enriching appointment:", appointment.id);
+  console.log("Service ID:", appointment.service_id);
+  console.log("Service found:", service);
 
   return {
     ...appointment,
+
     office,
+
     service,
+
     profile: profile
       ? {
           id: profile.id,
@@ -378,15 +393,27 @@ app.get('/api/slots', (req, res) => {
   res.json(filtered);
 });
   // Get single appointment by ID
+// =====================================================
+// GET SINGLE APPOINTMENT BY ID
+// =====================================================
+
 app.get('/api/appointments/:id', authMiddleware, async (req, res) => {
   try {
     const appointmentId = String(req.params.id);
 
+    console.log('========================================');
+    console.log('GET SINGLE APPOINTMENT');
+    console.log('Requested appointment ID:', appointmentId);
+
     const appointments = readData(APPOINTMENTS_FILE);
+
+    console.log('Total appointments:', appointments.length);
 
     const appointment = appointments.find(
       (appt) => String(appt.id) === appointmentId
     );
+
+    console.log('Found appointment:', appointment);
 
     if (!appointment) {
       return res.status(404).json({
@@ -394,26 +421,94 @@ app.get('/api/appointments/:id', authMiddleware, async (req, res) => {
       });
     }
 
-    // Make sure the appointment belongs to the logged-in user
-    if (String(appointment.user_id) !== String(req.user.id)) {
-      return res.status(403).json({
-        error: 'Unauthorized access to appointment'
+    const enrichedAppointment = enrichAppointment(appointment);
+
+    console.log('Enriched appointment:', enrichedAppointment);
+    console.log('========================================');
+
+    return res.json(enrichedAppointment);
+
+  } catch (err) {
+    console.error('GET SINGLE APPOINTMENT ERROR:', err);
+
+    return res.status(500).json({
+      error: 'Server error'
+    });
+  }
+});
+
+
+// =====================================================
+// GET ALL APPOINTMENTS FOR CURRENT USER/OFFICER
+// =====================================================
+
+app.get('/api/appointments', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found'
       });
     }
 
-    const enriched = enrichAppointment(appointment);
+    const appointments = readData(APPOINTMENTS_FILE);
 
-    console.log('========== PAYMENT APPOINTMENT ==========');
-    console.log('Appointment ID:', appointment.id);
-    console.log('Service ID:', appointment.service_id);
-    console.log('Service:', enriched.service);
-    console.log('Service Fee:', enriched.service?.fee);
-    console.log('==========================================');
+    // Check if frontend requested a specific appointment
+    const appointmentId = req.query.appointment_id;
+
+    let results = [];
+
+    if (appointmentId) {
+      results = appointments.filter(
+        (appt) => String(appt.id) === String(appointmentId)
+      );
+
+      // Security: citizen can only access their own appointment
+      if (user.role !== 'officer') {
+        results = results.filter(
+          (appt) => String(appt.user_id) === String(user.id)
+        );
+      }
+
+    } else {
+
+      // Normal dashboard request
+      if (user.role === 'officer') {
+
+        if (user.officeId) {
+          results = appointments.filter(
+            (appt) => appt.office_id === user.officeId
+          );
+        } else {
+          results = appointments;
+        }
+
+      } else {
+
+        results = appointments.filter(
+          (appt) => String(appt.user_id) === String(user.id)
+        );
+
+      }
+    }
+
+    const enriched = results.map(enrichAppointment);
+
+    console.log("GET APPOINTMENTS");
+    console.log("Requested appointment ID:", appointmentId);
+    console.log("Results:", enriched.length);
 
     res.json(enriched);
 
   } catch (err) {
-    console.error('Error fetching appointment:', err);
+    console.error('GET APPOINTMENTS ERROR:', err);
 
     res.status(500).json({
       error: 'Server error'
@@ -422,6 +517,10 @@ app.get('/api/appointments/:id', authMiddleware, async (req, res) => {
 });
 
 app.post('/api/appointments', authMiddleware, async (req, res) => {
+  console.log("========== CREATE APPOINTMENT API CALLED ==========");
+  console.log("Request body:", req.body);
+  console.log("Using MongoDB:", useMongoose);
+  console.log("Appointments file:", APPOINTMENTS_FILE);
 
   const {
     office_id,
@@ -521,6 +620,10 @@ app.post('/api/appointments', authMiddleware, async (req, res) => {
       APPOINTMENTS_FILE,
       appointments
     );
+    console.log("========== APPOINTMENT SAVED ==========");
+    console.log("Appointment:", newAppointment);
+    console.log("Total appointments:", appointments.length);
+    console.log("File:", APPOINTMENTS_FILE);
 
     // Send Email
     // Send Email

@@ -101,8 +101,15 @@ export default function OfficerDashboard() {
         }
       }
 
-      const todayList = allAppointments.filter((appointment) => appointment.scheduled_date === today);
-      const pendingList = allAppointments.filter((appointment) => appointment.status === 'confirmed');
+    const todayList = allAppointments.filter(
+  (appointment) => appointment.scheduled_date === today
+);
+
+const pendingList = allAppointments.filter(
+  (appointment) =>
+    appointment.status === 'confirmed' &&
+    appointment.scheduled_date === today
+);
 
       setTodayAppointments(todayList);
       setPendingVerifications(pendingList);
