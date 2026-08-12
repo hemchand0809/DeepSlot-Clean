@@ -233,6 +233,17 @@ function AppContent() {
     <>
       <AppRoutes />
 
+          {/* Developer Footer */}
+      <footer className="py-4 text-center text-sm text-secondary-500 border-t border-secondary-200">
+        <p>© 2026 DeepSlot</p>
+        <p>
+          Developed by{" "}
+          <strong className="text-primary-600">
+            Sadamsetty Hemchand
+          </strong>
+        </p>
+      </footer>
+
       <Toaster
         position="top-right"
         toastOptions={{
