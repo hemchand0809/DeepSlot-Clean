@@ -36,57 +36,46 @@ export default function PaymentPage() {
   }, [appointmentId]);
 
   async function fetchAppointmentDetails() {
-    try {
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(`
-          *,
-          office:offices(*),
-          service:services(*)
-        `)
-        .eq("id", appointmentId)
-        .maybeSingle();
-       console.log("PAYMENT PAGE LOADED");
-       console.log("APPOINTMENT ID:", appointmentId);
-       console.log("APPOINTMENT DATA:", data);
-       console.log("APPOINTMENT ERROR:", error);
+  try {
+    console.log("PAYMENT PAGE LOADED");
+    console.log("APPOINTMENT ID:", appointmentId);
 
-      if (error) throw error;
-
-      if (!data) {
-  console.log("❌ APPOINTMENT NOT FOUND");
-  console.log("Appointment ID:", appointmentId);
-
-  toast.error("Appointment not found");
-
-  setLoading(false);
-  return;
-}
-
-      setAppointment(
-        data as Appointment & {
-          office: Office;
-          service: Service;
-        }
-      );
-
-      const { data: paymentData } = await supabase
-        .from("payments")
-        .select("*")
-        .eq("appointment_id", appointmentId)
-        .maybeSingle();
-
-      if (paymentData) {
-        setPayment(paymentData as Payment);
-      }
-    } catch (error) {
-      console.error("Error fetching appointment:", error);
-      toast.error("Failed to load appointment");
-    } finally {
-      setLoading(false);
+    if (!appointmentId) {
+      toast.error("Appointment ID missing");
+      return;
     }
-  }
 
+    const token = localStorage.getItem("mern_token");
+
+    const response = await axios.get(
+      `https://deepslot-clean.onrender.com/api/appointments/${appointmentId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    console.log("APPOINTMENT DATA:", response.data);
+
+    setAppointment(response.data);
+
+  } catch (error: any) {
+    console.error(
+      "APPOINTMENT ERROR:",
+      error.response?.data || error.message
+    );
+
+    if (error.response?.status === 404) {
+      console.log("❌ APPOINTMENT NOT FOUND");
+      toast.error("Appointment not found");
+    } else {
+      toast.error("Failed to load appointment");
+    }
+  } finally {
+    setLoading(false);
+  }
+}
   const handlePayment = async () => {
   if (!appointment?.service?.fee) {
     toast.error("Payment amount not available");

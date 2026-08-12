@@ -397,42 +397,39 @@ app.get('/api/slots', (req, res) => {
 // GET SINGLE APPOINTMENT BY ID
 // =====================================================
 
+// Get single appointment by ID
 app.get('/api/appointments/:id', authMiddleware, async (req, res) => {
   try {
     const appointmentId = String(req.params.id);
 
-    console.log('========================================');
-    console.log('GET SINGLE APPOINTMENT');
-    console.log('Requested appointment ID:', appointmentId);
+    console.log("GET SINGLE APPOINTMENT");
+    console.log("Appointment ID:", appointmentId);
 
     const appointments = readData(APPOINTMENTS_FILE);
-
-    console.log('Total appointments:', appointments.length);
 
     const appointment = appointments.find(
       (appt) => String(appt.id) === appointmentId
     );
 
-    console.log('Found appointment:', appointment);
-
     if (!appointment) {
+      console.log("❌ Appointment not found:", appointmentId);
+
       return res.status(404).json({
-        error: 'Appointment not found'
+        error: "Appointment not found"
       });
     }
 
-    const enrichedAppointment = enrichAppointment(appointment);
+    const enriched = enrichAppointment(appointment);
 
-    console.log('Enriched appointment:', enrichedAppointment);
-    console.log('========================================');
+    console.log("✅ Appointment found:", enriched);
 
-    return res.json(enrichedAppointment);
+    res.json(enriched);
 
   } catch (err) {
-    console.error('GET SINGLE APPOINTMENT ERROR:', err);
+    console.error("GET SINGLE APPOINTMENT ERROR:", err);
 
-    return res.status(500).json({
-      error: 'Server error'
+    res.status(500).json({
+      error: "Server error"
     });
   }
 });

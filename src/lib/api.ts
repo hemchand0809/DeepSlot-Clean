@@ -2,7 +2,9 @@ import { supabase } from './supabase';
 import type { Office, Service, Slot, Appointment, UserRole } from '../types';
 
 const isMern = import.meta.env.VITE_USE_MERN === 'true';
-const API_BASE = (import.meta.env.VITE_API_URL as string) || 'deepslot-clean.onrender.com';
+const API_BASE =
+  (import.meta.env.VITE_API_URL as string) ||
+  'https://deepslot-clean.onrender.com';
 
 function getToken() {
   return localStorage.getItem('mern_token');
