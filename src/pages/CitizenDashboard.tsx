@@ -13,7 +13,9 @@ import {
   QrCode,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { supabase } from '../lib/supabase';
+
+import { fetchMyAppointments, isMernApi } from '../lib/api';
+
 import type { Appointment, DashboardStats } from '../types';
 import { format } from 'date-fns';
 
@@ -36,49 +38,63 @@ export default function CitizenDashboard() {
     }
   }, [profile]);
 
-  async function fetchDashboardData() {
-    if (!profile) return;
+async function fetchDashboardData() {
+  if (!profile) return;
 
-    try {
-      // Fetch appointments
-      const { data: appointments } = await supabase
-        .from('appointments')
-        .select(`
-          *,
-          office:offices(*),
-          service:services(*),
-          slot:slots(*)
-        `)
-        .eq('user_id', profile.id)
-        .order('created_at', { ascending: false });
+  try {
+    let appointments: Appointment[] = [];
 
-      if (appointments) {
-        const upcoming = appointments
-          .filter((a) => a.status === 'confirmed' && new Date(a.scheduled_date) >= new Date())
-          .slice(0, 3);
-        setUpcomingAppointments(upcoming as Appointment[]);
-
-        const recent = appointments
-          .filter((a) => a.status === 'completed' || a.status === 'cancelled')
-          .slice(0, 5);
-        setRecentAppointments(recent as Appointment[]);
-
-        setStats({
-          totalAppointments: appointments.length,
-          pendingAppointments: appointments.filter((a) => a.status === 'pending' || a.status === 'payment_pending').length,
-          completedAppointments: appointments.filter((a) => a.status === 'completed').length,
-          upcomingAppointments: upcoming.length,
-          totalPayments: appointments
-            .filter((a) => a.status === 'completed' || a.status === 'confirmed')
-            .reduce((sum) => sum + 1, 0),
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching dashboard data:', error);
-    } finally {
-      setLoading(false);
+    if (isMernApi) {
+      appointments = await fetchMyAppointments();
     }
+
+    const upcoming = appointments
+      .filter(
+        (a) =>
+          (a.status === 'confirmed' || a.status === 'payment_pending') &&
+          new Date(a.scheduled_date) >= new Date()
+      )
+      .slice(0, 3);
+
+    const recent = appointments
+      .filter(
+        (a) =>
+          a.status === 'completed' ||
+          a.status === 'cancelled' ||
+          a.status === 'rejected'
+      )
+      .slice(0, 5);
+
+    setUpcomingAppointments(upcoming);
+    setRecentAppointments(recent);
+
+    setStats({
+      totalAppointments: appointments.length,
+
+      pendingAppointments: appointments.filter(
+        (a) =>
+          a.status === 'pending' ||
+          a.status === 'payment_pending'
+      ).length,
+
+      completedAppointments: appointments.filter(
+        (a) => a.status === 'completed'
+      ).length,
+
+      upcomingAppointments: upcoming.length,
+
+      totalPayments: appointments.filter(
+        (a) =>
+          a.status === 'completed' ||
+          a.status === 'confirmed'
+      ).length,
+    });
+  } catch (error) {
+    console.error('Error fetching dashboard data:', error);
+  } finally {
+    setLoading(false);
   }
+}
 
   const getStatusBadge = (status: string) => {
     const statusClasses: Record<string, string> = {
