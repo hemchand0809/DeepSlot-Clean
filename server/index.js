@@ -634,50 +634,58 @@ if (useMongoose) {
 console.log("User ID:", user_id);
 console.log("Profile:", profile);
 
+// Send confirmation email in background
 if (profile && profile.email) {
-  try {
-    console.log("Sending email to:", profile.email);
+  console.log("📧 Starting background email to:", profile.email);
 
-    await transporter.sendMail({
-      from: `"DeepSlot" <${process.env.EMAIL_USER}>`,
-      to: profile.email,
+  axios.post(
+    "https://api.brevo.com/v3/smtp/email",
+    {
+      sender: {
+        name: "DeepSlot",
+        email: "hemchand265@gmail.com"
+      },
+      to: [
+        {
+          email: profile.email,
+          name: profile.fullName
+        }
+      ],
       subject: "DeepSlot Appointment Confirmation",
+      htmlContent: `
+        <h2>Appointment Confirmed</h2>
 
-      html: `
-        <div style="font-family: Arial, sans-serif;">
-          <h2>Appointment Confirmed</h2>
+        <p>Your Booking ID:</p>
 
-          <p>Your DeepSlot appointment has been successfully booked.</p>
+        <h1>${booking_id}</h1>
 
-          <p><b>Booking ID:</b></p>
+        <p><b>Date:</b> ${scheduled_date}</p>
 
-          <h1>${booking_id}</h1>
+        <p><b>Time:</b> ${scheduled_time}</p>
 
-          <p><b>Date:</b> ${scheduled_date}</p>
+        <img src="${qr_code}" width="220"/>
 
-          <p><b>Time:</b> ${scheduled_time}</p>
-
-          <p><b>QR Code:</b></p>
-
-          <img src="${qr_code}" width="220" />
-
-          <p>Please bring this QR code during your visit.</p>
-
-          <p>Thank you for using DeepSlot.</p>
-        </div>
+        <p>Please bring this QR code during your visit.</p>
       `
+    },
+    {
+      headers: {
+        "api-key": process.env.BREVO_API_KEY,
+        "Content-Type": "application/json"
+      }
+    }
+  )
+    .then(() => {
+      console.log("✅ Background email sent successfully");
+    })
+    .catch((emailError) => {
+      console.error("❌ Background email failed:");
+      console.error(
+        emailError.response?.data ||
+        emailError.message ||
+        emailError
+      );
     });
-
-    console.log("✅ Email Sent Successfully");
-
-  } catch (emailError) {
-    console.error("❌ Email Sending Failed:");
-    console.error(
-      emailError.response?.data ||
-      emailError.message ||
-      emailError
-    );
-  }
 } else {
   console.log("❌ User profile not found or email missing.");
 }
