@@ -1,10 +1,21 @@
+const nodemailer = require("nodemailer");
+
+const transporter = nodemailer.createTransport({
+  host: "smtp.gmail.com",
+  port: 587,
+  secure: false,
+  requireTLS: true,
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
 require("dotenv").config();
 const paymentRoutes = require("./routes/payment");
 
 const { v4: uuidv4 } = require("uuid");
 const QRCode = require("qrcode");
-
-const nodemailer = require("nodemailer");
 const axios = require("axios");
 
 
@@ -22,13 +33,7 @@ const aiRoute = require("./routes/ai");
 
 const app = express();
 app.use(express.json());
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+
 // Allow local frontend origins during development. Use permissive CORS for dev.
 app.use(cors({ origin: true }));
 
@@ -635,57 +640,69 @@ console.log("User ID:", user_id);
 console.log("Profile:", profile);
 
 // Send confirmation email in background
+// Send confirmation email
 if (profile && profile.email) {
-  console.log("📧 Starting background email to:", profile.email);
+  console.log("📧 Sending confirmation email to:", profile.email);
 
-  axios.post(
-    "https://api.brevo.com/v3/smtp/email",
-    {
-      sender: {
-        name: "DeepSlot",
-        email: "hemchand265@gmail.com"
-      },
-      to: [
-        {
-          email: profile.email,
-          name: profile.fullName
-        }
-      ],
-      subject: "DeepSlot Appointment Confirmation",
-      htmlContent: `
-        <h2>Appointment Confirmed</h2>
+  transporter.sendMail({
+    from: `"DeepSlot" <${process.env.EMAIL_USER}>`,
+    to: profile.email,
+    subject: "DeepSlot Appointment Confirmation",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px;">
 
-        <p>Your Booking ID:</p>
+        <h2 style="color: #2563eb;">
+          Appointment Confirmed
+        </h2>
 
-        <h1>${booking_id}</h1>
+        <p>Your DeepSlot appointment has been successfully confirmed.</p>
 
-        <p><b>Date:</b> ${scheduled_date}</p>
+        <p><strong>Booking ID:</strong></p>
 
-        <p><b>Time:</b> ${scheduled_time}</p>
+        <h1 style="letter-spacing: 3px;">
+          ${booking_id}
+        </h1>
 
-        <img src="${qr_code}" width="220"/>
+        <p>
+          <strong>Date:</strong> ${scheduled_date}
+        </p>
 
-        <p>Please bring this QR code during your visit.</p>
-      `
-    },
-    {
-      headers: {
-        "api-key": process.env.BREVO_API_KEY,
-        "Content-Type": "application/json"
-      }
-    }
-  )
-    .then(() => {
-      console.log("✅ Background email sent successfully");
-    })
-    .catch((emailError) => {
-      console.error("❌ Background email failed:");
-      console.error(
-        emailError.response?.data ||
-        emailError.message ||
-        emailError
-      );
-    });
+        <p>
+          <strong>Time:</strong> ${scheduled_time}
+        </p>
+
+        <p>
+          <strong>QR Code:</strong>
+        </p>
+
+        <img
+          src="${qr_code}"
+          width="220"
+          height="220"
+          alt="Appointment QR Code"
+        />
+
+        <p>
+          Please show this QR code to the officer during your visit.
+        </p>
+
+        <hr>
+
+        <p style="color: #666;">
+          This is an automated email from DeepSlot.
+        </p>
+
+      </div>
+    `
+  })
+  .then(() => {
+    console.log("✅ Confirmation email sent successfully");
+  })
+  .catch((emailError) => {
+    console.error("❌ Email sending failed:");
+    console.error(emailError);
+  });
+
 } else {
   console.log("❌ User profile not found or email missing.");
 }
