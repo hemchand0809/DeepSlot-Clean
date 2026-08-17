@@ -13,6 +13,7 @@ import BookAppointmentPage from './pages/BookAppointmentPage';
 import PaymentPage from './pages/PaymentPage';
 import AppointmentDetailsPage from './pages/AppointmentDetailsPage';
 import AppointmentsPage from './pages/AppointmentsPage';
+import QRScanner from './pages/QRScanner';
 import OfficerDashboard from './pages/OfficerDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminOfficesPage from './pages/admin/AdminOfficesPage';
@@ -169,6 +170,15 @@ function AppRoutes() {
             </div>
           </ProtectedRoute>
         }
+      />
+
+      <Route
+        path="/qr-scanner"
+        element={
+          <ProtectedRoute allowedRoles={['officer']}>
+            <QRScanner />
+          </ProtectedRoute>
+       }
       />
 
       {/* Admin Routes */}

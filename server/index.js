@@ -23,9 +23,7 @@ const aiRoute = require("./routes/ai");
 const app = express();
 app.use(express.json());
 const transporter = nodemailer.createTransport({
-  host: "smtp-relay.brevo.com",
-  port: 587,
-  secure: false,
+  service: "gmail",
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
@@ -640,24 +638,18 @@ if (profile && profile.email) {
   try {
     console.log("Sending email to:", profile.email);
 
-    await axios.post(
-      "https://api.brevo.com/v3/smtp/email",
-      {
-        sender: {
-          name: "DeepSlot",
-          email: "hemchand265@gmail.com" // Your verified Brevo sender email
-        },
-        to: [
-          {
-            email: profile.email,
-            name: profile.fullName
-          }
-        ],
-        subject: "DeepSlot Appointment Confirmation",
-        htmlContent: `
+    await transporter.sendMail({
+      from: `"DeepSlot" <${process.env.EMAIL_USER}>`,
+      to: profile.email,
+      subject: "DeepSlot Appointment Confirmation",
+
+      html: `
+        <div style="font-family: Arial, sans-serif;">
           <h2>Appointment Confirmed</h2>
 
-          <p>Your Booking ID:</p>
+          <p>Your DeepSlot appointment has been successfully booked.</p>
+
+          <p><b>Booking ID:</b></p>
 
           <h1>${booking_id}</h1>
 
@@ -665,25 +657,25 @@ if (profile && profile.email) {
 
           <p><b>Time:</b> ${scheduled_time}</p>
 
-          <img src="${qr_code}" width="220"/>
+          <p><b>QR Code:</b></p>
+
+          <img src="${qr_code}" width="220" />
 
           <p>Please bring this QR code during your visit.</p>
-        `
-      },
-      {
-        headers: {
-          "api-key": process.env.BREVO_API_KEY,
-          "Content-Type": "application/json"
-        }
-      }
-    );
+
+          <p>Thank you for using DeepSlot.</p>
+        </div>
+      `
+    });
 
     console.log("✅ Email Sent Successfully");
 
   } catch (emailError) {
     console.error("❌ Email Sending Failed:");
     console.error(
-      emailError.response?.data || emailError.message || emailError
+      emailError.response?.data ||
+      emailError.message ||
+      emailError
     );
   }
 } else {
