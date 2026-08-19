@@ -3,7 +3,9 @@ const dns = require("dns");
 
 dns.setDefaultResultOrder("ipv4first");
 
-const nodemailer = require("nodemailer");
+const { Resend } = require("resend");
+
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const transporter = nodemailer.createTransport({
   host: "smtp.gmail.com",
@@ -656,68 +658,111 @@ console.log("Profile:", profile);
 if (profile && profile.email) {
   console.log("📧 Sending confirmation email to:", profile.email);
 
-  transporter.sendMail({
-    from: `"DeepSlot" <${process.env.EMAIL_USER}>`,
-    to: profile.email,
-    subject: "DeepSlot Appointment Confirmation",
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px;">
+  try {
+    const { data, error } = await resend.emails.send({
+      from: "DeepSlot <onboarding@resend.dev>",
+      to: [profile.email],
+      subject: "DeepSlot Appointment Confirmation",
 
-        <h2 style="color: #2563eb;">
-          Appointment Confirmed
-        </h2>
+      html: `
+        <div style="
+          font-family: Arial, sans-serif;
+          max-width: 600px;
+          margin: auto;
+          padding: 20px;
+          border: 1px solid #e5e7eb;
+          border-radius: 10px;
+        ">
 
-        <p>Your DeepSlot appointment has been successfully confirmed.</p>
+          <h2 style="color: #2563eb;">
+            Appointment Confirmed
+          </h2>
 
-        <p><strong>Booking ID:</strong></p>
+          <p>
+            Dear ${profile.fullName || "Citizen"},
+          </p>
 
-        <h1 style="letter-spacing: 3px;">
-          ${booking_id}
-        </h1>
+          <p>
+            Your DeepSlot appointment has been successfully confirmed.
+          </p>
 
-        <p>
-          <strong>Date:</strong> ${scheduled_date}
-        </p>
+          <p><strong>Booking ID:</strong></p>
 
-        <p>
-          <strong>Time:</strong> ${scheduled_time}
-        </p>
+          <h1 style="
+            letter-spacing: 3px;
+            color: #111827;
+          ">
+            ${booking_id}
+          </h1>
 
-        <p>
-          <strong>QR Code:</strong>
-        </p>
+          <p>
+            <strong>Service:</strong>
+            ${service?.name || "Property Registration"}
+          </p>
 
-        <img
-          src="${qr_code}"
-          width="220"
-          height="220"
-          alt="Appointment QR Code"
-        />
+          <p>
+            <strong>Date:</strong>
+            ${scheduled_date}
+          </p>
 
-        <p>
-          Please show this QR code to the officer during your visit.
-        </p>
+          <p>
+            <strong>Time:</strong>
+            ${scheduled_time}
+          </p>
 
-        <hr>
+          <p>
+            <strong>Office:</strong>
+            ${office?.name || "Sub-Registrar Office"}
+          </p>
 
-        <p style="color: #666;">
-          This is an automated email from DeepSlot.
-        </p>
+          <p>
+            <strong>Address:</strong>
+            ${office?.address || ""}
+          </p>
 
-      </div>
-    `
-  })
-  .then((info) => {
-    console.log("✅ Confirmation email sent successfully");
-    console.log("📨 Message ID:", info.messageId);
-    console.log("📬 Response:", info.response);
-  })
-  .catch((emailError) => {
+          <hr style="margin: 20px 0;">
+
+          <h3>Appointment QR Code</h3>
+
+          <img
+            src="${qr_code}"
+            width="220"
+            height="220"
+            alt="DeepSlot Appointment QR Code"
+            style="display:block; margin:20px auto;"
+          />
+
+          <p>
+            Please show this QR code to the officer during your visit.
+          </p>
+
+          <p>
+            Please keep your Booking ID safe for future reference.
+          </p>
+
+          <hr style="margin: 20px 0;">
+
+          <p style="color:#6b7280; font-size:13px;">
+            This is an automated email from DeepSlot.
+            Please do not reply to this email.
+          </p>
+
+        </div>
+      `
+    });
+
+    if (error) {
+      console.error("❌ Email sending failed:");
+      console.error(error);
+    } else {
+      console.log("✅ Confirmation email sent successfully");
+      console.log("Email ID:", data?.id);
+    }
+
+  } catch (emailError) {
     console.error("❌ Email sending failed:");
-    console.error("Error code:", emailError.code);
-    console.error("Error message:", emailError.message);
     console.error(emailError);
-  });
+  }
 
 } else {
   console.log("❌ User profile not found or email missing.");

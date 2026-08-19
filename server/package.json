@@ -23,6 +23,7 @@
     "openai": "^7.3.0",
     "qrcode": "^1.5.4",
     "razorpay": "^2.9.8",
+    "resend": "^6.20.0",
     "uuid": "^14.0.1"
   },
   "devDependencies": {
