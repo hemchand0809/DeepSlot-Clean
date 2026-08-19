@@ -1,17 +1,26 @@
+require("dotenv").config();
+
 const nodemailer = require("nodemailer");
 
 const transporter = nodemailer.createTransport({
   host: "smtp.gmail.com",
-  port: 587,
-  secure: false,
-  requireTLS: true,
+  port: 465,
+  secure: true,
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
+  family: 4,
 });
 
-require("dotenv").config();
+transporter.verify((error, success) => {
+  if (error) {
+    console.error("❌ SMTP Error:", error);
+  } else {
+    console.log("✅ Email Server Ready");
+  }
+});
+
 const paymentRoutes = require("./routes/payment");
 
 const { v4: uuidv4 } = require("uuid");
@@ -695,11 +704,15 @@ if (profile && profile.email) {
       </div>
     `
   })
-  .then(() => {
+  .then((info) => {
     console.log("✅ Confirmation email sent successfully");
+    console.log("📨 Message ID:", info.messageId);
+    console.log("📬 Response:", info.response);
   })
   .catch((emailError) => {
     console.error("❌ Email sending failed:");
+    console.error("Error code:", emailError.code);
+    console.error("Error message:", emailError.message);
     console.error(emailError);
   });
 
