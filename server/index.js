@@ -1,30 +1,10 @@
 require("dotenv").config();
-const dns = require("dns");
 
+const dns = require("dns");
 dns.setDefaultResultOrder("ipv4first");
 
 const { Resend } = require("resend");
-
 const resend = new Resend(process.env.RESEND_API_KEY);
-
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true,
-  family: 4,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  }
-});
-
-transporter.verify((error, success) => {
-  if (error) {
-    console.error("❌ SMTP Error:", error);
-  } else {
-    console.log("✅ Email Server Ready");
-  }
-});
 
 const paymentRoutes = require("./routes/payment");
 
@@ -32,16 +12,13 @@ const { v4: uuidv4 } = require("uuid");
 const QRCode = require("qrcode");
 const axios = require("axios");
 
-
-
-
-const express = require('express');
-const mongoose = require('mongoose');
-const cors = require('cors');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const path = require('path');
-const fs = require('fs');
+const express = require("express");
+const mongoose = require("mongoose");
+const cors = require("cors");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const path = require("path");
+const fs = require("fs");
 
 const aiRoute = require("./routes/ai");
 
@@ -653,12 +630,30 @@ if (useMongoose) {
 console.log("User ID:", user_id);
 console.log("Profile:", profile);
 
-// Send confirmation email in background
+// Get office details
+const office = readData(
+  path.join(DATA_DIR, 'offices.json')
+).find(
+  (o) => String(o.id) === String(office_id)
+) || null;
+
+// Get service details
+const service = readData(
+  SERVICES_FILE
+).find(
+  (s) => String(s.id) === String(service_id)
+) || null;
+
+console.log("Office:", office);
+console.log("Service:", service);
+
 // Send confirmation email
 if (profile && profile.email) {
+
   console.log("📧 Sending confirmation email to:", profile.email);
 
   try {
+
     const { data, error } = await resend.emails.send({
       from: "DeepSlot <onboarding@resend.dev>",
       to: [profile.email],
@@ -720,7 +715,7 @@ if (profile && profile.email) {
             ${office?.address || ""}
           </p>
 
-          <hr style="margin: 20px 0;">
+          <hr>
 
           <h3>Appointment QR Code</h3>
 
@@ -729,7 +724,6 @@ if (profile && profile.email) {
             width="220"
             height="220"
             alt="DeepSlot Appointment QR Code"
-            style="display:block; margin:20px auto;"
           />
 
           <p>
@@ -738,13 +732,6 @@ if (profile && profile.email) {
 
           <p>
             Please keep your Booking ID safe for future reference.
-          </p>
-
-          <hr style="margin: 20px 0;">
-
-          <p style="color:#6b7280; font-size:13px;">
-            This is an automated email from DeepSlot.
-            Please do not reply to this email.
           </p>
 
         </div>
@@ -765,7 +752,9 @@ if (profile && profile.email) {
   }
 
 } else {
+
   console.log("❌ User profile not found or email missing.");
+
 }
 
 res.json({
