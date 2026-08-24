@@ -537,8 +537,12 @@ app.post('/api/appointments', authMiddleware, async (req, res) => {
       uuidv4().substring(0, 8).toUpperCase();
 
     // Generate QR Code
-    const qr_code =
-      await QRCode.toDataURL(booking_id);
+    const qr_code = await QRCode.toDataURL(booking_id);
+
+const qr_base64 = qr_code.replace(
+  /^data:image\/png;base64,/,
+  ""
+);
 
     const appointments =
       readData(APPOINTMENTS_FILE);
@@ -655,8 +659,11 @@ if (profile && profile.email) {
   try {
 
     const { data, error } = await resend.emails.send({
+
       from: "DeepSlot <onboarding@resend.dev>",
+
       to: [profile.email],
+
       subject: "DeepSlot Appointment Confirmation",
 
       html: `
@@ -669,7 +676,7 @@ if (profile && profile.email) {
           border-radius: 10px;
         ">
 
-          <h2 style="color: #2563eb;">
+          <h2 style="color:#2563eb;">
             Appointment Confirmed
           </h2>
 
@@ -681,11 +688,13 @@ if (profile && profile.email) {
             Your DeepSlot appointment has been successfully confirmed.
           </p>
 
-          <p><strong>Booking ID:</strong></p>
+          <p>
+            <strong>Booking ID:</strong>
+          </p>
 
           <h1 style="
-            letter-spacing: 3px;
-            color: #111827;
+            letter-spacing:3px;
+            color:#111827;
           ">
             ${booking_id}
           </h1>
@@ -719,36 +728,56 @@ if (profile && profile.email) {
 
           <h3>Appointment QR Code</h3>
 
-          <img
-            src="${qr_code}"
-            width="220"
-            height="220"
-            alt="DeepSlot Appointment QR Code"
-          />
+          <p>
+            Your QR code is attached to this email.
+          </p>
 
           <p>
-            Please show this QR code to the officer during your visit.
+            Please open the attached PNG file and scan it during your visit.
           </p>
 
           <p>
             Please keep your Booking ID safe for future reference.
           </p>
 
+          <hr>
+
+          <p style="
+            color:#6b7280;
+            font-size:13px;
+          ">
+            This is an automated email from DeepSlot.
+          </p>
+
         </div>
-      `
+      `,
+
+      attachments: [
+        {
+          filename: `DeepSlot-${booking_id}.png`,
+          content: qr_base64
+        }
+      ]
+
     });
 
     if (error) {
+
       console.error("❌ Email sending failed:");
       console.error(error);
+
     } else {
+
       console.log("✅ Confirmation email sent successfully");
       console.log("Email ID:", data?.id);
+
     }
 
   } catch (emailError) {
+
     console.error("❌ Email sending failed:");
     console.error(emailError);
+
   }
 
 } else {
