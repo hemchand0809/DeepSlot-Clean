@@ -221,30 +221,40 @@ async function initDb() {
 
     console.log('✅ Connected to MongoDB Atlas');
 
-    const userSchema = new mongoose.Schema({
-      email: {
-        type: String,
-        required: true,
-        unique: true,
-      },
-      passwordHash: {
-        type: String,
-        required: true,
-      },
-      fullName: String,
-      phone: String,
-      address: String,
-      officeId: String,
-      role: {
-        type: String,
-        enum: ['citizen', 'officer', 'admin'],
-        default: 'citizen',
-      },
-      createdAt: {
-        type: Date,
-        default: Date.now,
-      },
-    });
+   const userSchema = new mongoose.Schema({
+  staffId: {
+    type: String,
+    unique: true,
+    sparse: true,
+  },
+
+  email: {
+    type: String,
+    required: true,
+    unique: true,
+  },
+
+  passwordHash: {
+    type: String,
+    required: true,
+  },
+
+  fullName: String,
+  phone: String,
+  address: String,
+  officeId: String,
+
+  role: {
+    type: String,
+    enum: ['citizen', 'officer', 'admin'],
+    default: 'citizen',
+  },
+
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
+});
 
     User = mongoose.models.User || mongoose.model('User', userSchema);
 
@@ -385,14 +395,23 @@ app.post('/api/auth/staff-login', async (req, res) => {
     }
 
     // Only officer and admin can use Staff Login
-    if (
-      user.role !== 'officer' &&
-      user.role !== 'admin'
-    ) {
-      return res.status(403).json({
-        error: 'This account is not authorized for staff access',
-      });
-    }
+   console.log('========== STAFF LOGIN DEBUG ==========');
+console.log('Staff ID entered:', staffId);
+console.log('User found:', !!user);
+console.log('User ID:', user?._id || user?.id);
+console.log('User email:', user?.email);
+console.log('User role:', user?.role);
+console.log('User staffId:', user?.staffId);
+console.log('========================================');
+
+if (
+  user.role !== 'officer' &&
+  user.role !== 'admin'
+) {
+  return res.status(403).json({
+    error: 'This account is not authorized for staff access',
+  });
+}
 
     const passwordHash =
       useMongoose

@@ -1,76 +1,138 @@
 require('dotenv').config();
+
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/deepslot';
-const dbFile = require('./dbFile');
+const MONGO_URI = process.env.MONGO_URI;
 
 async function run() {
+  const staffId = 'ADMIN001';
   const email = 'admin@deepslot.local';
   const password = 'Admin@123';
 
-  // Try Mongo first
+  if (!MONGO_URI) {
+    console.error('❌ MONGO_URI is missing from .env');
+    process.exit(1);
+  }
+
   try {
-    await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 3000 });
-    console.log('Connected to MongoDB for seeding');
+    await mongoose.connect(MONGO_URI);
+
+    console.log('✅ Connected to MongoDB');
 
     const userSchema = new mongoose.Schema({
-      email: { type: String, required: true, unique: true },
-      passwordHash: { type: String, required: true },
+      staffId: {
+        type: String,
+        unique: true,
+        sparse: true,
+      },
+
+      email: {
+        type: String,
+        required: true,
+        unique: true,
+      },
+
+      passwordHash: {
+        type: String,
+        required: true,
+      },
+
       fullName: String,
-      role: { type: String, enum: ['citizen', 'officer', 'admin'], default: 'citizen' },
-      createdAt: { type: Date, default: Date.now }
+
+      phone: String,
+
+      address: String,
+
+      officeId: String,
+
+      role: {
+        type: String,
+        enum: ['citizen', 'officer', 'admin'],
+        default: 'citizen',
+      },
+
+      createdAt: {
+        type: Date,
+        default: Date.now,
+      },
     });
 
-    const User = mongoose.model('User', userSchema);
+    const User =
+      mongoose.models.User ||
+      mongoose.model('User', userSchema);
 
-    let user = await User.findOne({ email });
+    const passwordHash =
+      await bcrypt.hash(password, 10);
+
+    let user = await User.findOne({
+      email,
+    });
+
     if (user) {
-      console.log('Admin user already exists. Updating password.');
-      const salt = await bcrypt.genSalt(10);
-      user.passwordHash = await bcrypt.hash(password, salt);
+      console.log('Admin already exists.');
+
+      user.staffId = staffId;
+      user.email = email;
+      user.fullName = 'DeepSlot Administrator';
+      user.role = 'admin';
+      user.passwordHash = passwordHash;
+
       await user.save();
-      console.log(`Updated admin ${email} with password: ${password}`);
+
+      console.log('✅ Admin account updated');
     } else {
-      const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash(password, salt);
-      user = await User.create({ email, passwordHash, fullName: 'Administrator', role: 'admin' });
-      console.log(`Created admin ${email} with password: ${password}`);
+      user = await User.create({
+        staffId,
+        email,
+        passwordHash,
+        fullName: 'DeepSlot Administrator',
+        role: 'admin',
+      });
+
+      console.log('✅ Admin account created');
     }
 
-    try {
-      const jwt = require('jsonwebtoken');
-      const token = jwt.sign({ id: user._id, email: user.email }, process.env.JWT_SECRET || 'dev_secret_change_me', { expiresIn: '7d' });
-      console.log('Admin JWT token (valid 7d):', token);
-    } catch (e) {}
+    console.log('');
+    console.log('================================');
+    console.log('       DEEPSLOT ADMIN LOGIN');
+    console.log('================================');
+    console.log('Staff ID :', staffId);
+    console.log('Email    :', email);
+    console.log('Password :', password);
+    console.log('Role     :', user.role);
+    console.log('================================');
+
+    const token = jwt.sign(
+      {
+        id: user._id,
+        email: user.email,
+      },
+      process.env.JWT_SECRET || 'dev_secret_change_me',
+      {
+        expiresIn: '7d',
+      }
+    );
+
+    console.log('');
+    console.log('JWT created successfully.');
+    console.log('Token:', token);
 
     await mongoose.disconnect();
-    process.exit(0);
-  } catch (err) {
-    console.warn('Mongo not available, seeding file DB fallback');
-    // Use file DB
-    const existing = await dbFile.findUserByEmail(email);
-    if (existing) {
-      console.log('Admin user already exists in file DB. Updating password.');
-      const salt = await bcrypt.genSalt(10);
-      const newHash = await bcrypt.hash(password, salt);
-      await dbFile.updatePassword(email, newHash);
-      console.log(`Updated admin ${email} with password: ${password}`);
-      const jwt = require('jsonwebtoken');
-      const token = jwt.sign({ id: existing.id, email: existing.email }, process.env.JWT_SECRET || 'dev_secret_change_me', { expiresIn: '7d' });
-      console.log('Admin JWT token (valid 7d):', token);
-      process.exit(0);
-    }
 
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(password, salt);
-    const user = await dbFile.createUser({ email, passwordHash, fullName: 'Administrator', role: 'admin' });
-    console.log(`Created admin ${email} in file DB with password: ${password}`);
-    const jwt = require('jsonwebtoken');
-    const token = jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET || 'dev_secret_change_me', { expiresIn: '7d' });
-    console.log('Admin JWT token (valid 7d):', token);
+    console.log('');
+    console.log('✅ Done');
     process.exit(0);
+
+  } catch (error) {
+    console.error('❌ Admin seed failed');
+    console.error(error);
+
+    await mongoose.disconnect();
+
+    process.exit(1);
   }
 }
 
-run().catch((err) => { console.error(err); process.exit(1); });
+run();
