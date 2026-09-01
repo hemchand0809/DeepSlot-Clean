@@ -459,6 +459,169 @@ if (
   }
 });
 
+app.get('/api/admin/offices/stats', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const offices = readData(
+      path.join(DATA_DIR, 'offices.json')
+    );
+
+    const appointments = readData(
+      APPOINTMENTS_FILE
+    );
+
+    const slots = readData(
+      SLOTS_FILE
+    );
+
+    const users = readData(
+      path.join(DATA_DIR, 'users.json')
+    );
+
+    const today = new Date()
+      .toISOString()
+      .split('T')[0];
+
+    const result = offices.map((office) => {
+
+      const officeAppointments =
+        appointments.filter(
+          (a) =>
+            String(a.office_id) ===
+            String(office.id)
+        );
+
+      const officeSlots =
+        slots.filter(
+          (s) =>
+            String(s.office_id) ===
+            String(office.id)
+        );
+
+      const officers =
+        users.filter(
+          (u) =>
+            u.role === 'officer' &&
+            String(u.officeId) ===
+            String(office.id)
+        );
+
+      const todayAppointments =
+        officeAppointments.filter(
+          (a) =>
+            String(a.scheduled_date) ===
+            String(today)
+        );
+
+      const pending =
+        officeAppointments.filter(
+          (a) =>
+            a.status === 'pending' ||
+            a.status === 'confirmed'
+        );
+
+      const completed =
+        officeAppointments.filter(
+          (a) =>
+            a.status === 'completed'
+        );
+
+      const cancelled =
+        officeAppointments.filter(
+          (a) =>
+            a.status === 'cancelled'
+        );
+
+      const totalCapacity =
+        officeSlots.reduce(
+          (total, slot) =>
+            total +
+            Number(slot.capacity || 0),
+          0
+        );
+
+      const totalBooked =
+        officeSlots.reduce(
+          (total, slot) =>
+            total +
+            Number(slot.booked_count || 0),
+          0
+        );
+
+      return {
+        ...office,
+
+        statistics: {
+          total_registrations:
+            officeAppointments.length,
+
+          today_registrations:
+            todayAppointments.length,
+
+          pending_registrations:
+            pending.length,
+
+          completed_registrations:
+            completed.length,
+
+          cancelled_registrations:
+            cancelled.length,
+
+          total_slots:
+            officeSlots.length,
+
+          total_capacity:
+            totalCapacity,
+
+          booked_slots:
+            totalBooked,
+
+          available_capacity:
+            Math.max(
+              totalCapacity - totalBooked,
+              0
+            ),
+
+          officers:
+            officers.length,
+        },
+      };
+    });
+
+    res.json(result);
+
+  } catch (error) {
+
+    console.error(
+      'ADMIN OFFICE STATS ERROR:',
+      error
+    );
+
+    res.status(500).json({
+      error: 'Failed to load office statistics',
+    });
+  }
+});
+
 app.get('/api/profile', authMiddleware, async (req, res) => {
   try {
     if (useMongoose) {
