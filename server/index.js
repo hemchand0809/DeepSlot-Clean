@@ -338,6 +338,108 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
+// =====================================================
+// STAFF LOGIN - OFFICER / ADMIN
+// =====================================================
+
+app.post('/api/auth/staff-login', async (req, res) => {
+  const { staffId, password } = req.body;
+
+  if (!staffId || !password) {
+    return res.status(400).json({
+      error: 'Staff ID and password are required',
+    });
+  }
+
+  try {
+    let user = null;
+
+    if (useMongoose) {
+      // Staff ID can be staffId or email
+      user = await User.findOne({
+        $or: [
+          { staffId: staffId.trim() },
+          { email: staffId.trim().toLowerCase() },
+        ],
+      });
+    } else {
+      // File DB fallback
+      const users = readData(
+        path.join(DATA_DIR, 'users.json')
+      );
+
+      user =
+        users.find(
+          (u) =>
+            String(u.staffId || '').toLowerCase() ===
+              staffId.trim().toLowerCase() ||
+            String(u.email || '').toLowerCase() ===
+              staffId.trim().toLowerCase()
+        ) || null;
+    }
+
+    if (!user) {
+      return res.status(401).json({
+        error: 'Invalid Staff ID or password',
+      });
+    }
+
+    // Only officer and admin can use Staff Login
+    if (
+      user.role !== 'officer' &&
+      user.role !== 'admin'
+    ) {
+      return res.status(403).json({
+        error: 'This account is not authorized for staff access',
+      });
+    }
+
+    const passwordHash =
+      useMongoose
+        ? user.passwordHash
+        : user.passwordHash;
+
+    const passwordValid = await bcrypt.compare(
+      password,
+      passwordHash
+    );
+
+    if (!passwordValid) {
+      return res.status(401).json({
+        error: 'Invalid Staff ID or password',
+      });
+    }
+
+    const token = signJwt({
+      id: user._id || user.id,
+      email: user.email,
+    });
+
+    const profile = {
+      id: user._id || user.id,
+      full_name: user.fullName,
+      role: user.role,
+      email: user.email,
+      phone: user.phone,
+      address: user.address,
+      office_id: user.officeId || null,
+      staff_id: user.staffId || user.email,
+    };
+
+    return res.json({
+      token,
+      profile,
+    });
+
+  } catch (error) {
+    console.error('STAFF LOGIN ERROR:', error);
+
+    return res.status(500).json({
+      error: 'Server error during staff login',
+    });
+  }
+});
+
 app.get('/api/profile', authMiddleware, async (req, res) => {
   try {
     if (useMongoose) {
@@ -427,7 +529,6 @@ app.get('/api/appointments/:id', authMiddleware, async (req, res) => {
     });
   }
 });
-
 
 // =====================================================
 // GET ALL APPOINTMENTS FOR CURRENT USER/OFFICER
