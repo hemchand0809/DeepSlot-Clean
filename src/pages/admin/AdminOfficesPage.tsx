@@ -11,7 +11,6 @@ import {
   Mail,
   X,
 } from 'lucide-react';
-import { supabase } from '../../lib/supabase';
 import toast from 'react-hot-toast';
 import type { Office } from '../../types';
 import { format } from 'date-fns';
@@ -38,21 +37,53 @@ export default function AdminOfficesPage() {
   }, []);
 
   async function fetchOffices() {
-    try {
-      const { data, error } = await supabase
-        .from('offices')
-        .select('*')
-        .order('created_at', { ascending: false });
+  try {
+    setLoading(true);
 
-      if (error) throw error;
-      setOffices(data as Office[]);
-    } catch (error) {
-      console.error('Error fetching offices:', error);
-      toast.error('Failed to load offices');
-    } finally {
-      setLoading(false);
+    const token = localStorage.getItem('mern_token');
+
+    if (!token) {
+      throw new Error('Admin session expired. Please login again.');
     }
+
+    const API_BASE =
+      import.meta.env.VITE_API_URL ||
+      'http://localhost:5000';
+
+    const response = await fetch(
+      `${API_BASE}/api/admin/offices/stats`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || 'Failed to load offices'
+      );
+    }
+
+    setOffices(data);
+  } catch (error: any) {
+    console.error(
+      'Error fetching offices:',
+      error
+    );
+
+    toast.error(
+      error?.message ||
+        'Failed to load offices'
+    );
+  } finally {
+    setLoading(false);
   }
+}
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
