@@ -104,13 +104,34 @@ export default function LandingPage() {
               <span className="text-xl font-display font-bold gradient-text">DeepSlot</span>
             </Link>
             <div className="hidden md:flex items-center gap-4">
-              <LocationAccess />
-              <a href="#features" className="btn-ghost">Features</a>
-              <a href="#services" className="btn-ghost">Services</a>
-              <a href="#contact" className="btn-ghost">Contact</a>
-              <Link to="/login" className="btn-secondary">Sign In</Link>
-              <Link to="/register" className="btn-primary">Get Started</Link>
-            </div>
+  <LocationAccess />
+
+  <a href="#features" className="btn-ghost">
+    Features
+  </a>
+
+  <a href="#services" className="btn-ghost">
+    Services
+  </a>
+
+  <a href="#contact" className="btn-ghost">
+    Contact
+  </a>
+
+  {/* Citizen Login */}
+  <Link to="/login" className="btn-secondary">
+    Login / Register
+  </Link>
+
+  {/* Staff Login */}
+  <Link
+    to="/staff-login"
+    className="btn-primary flex items-center gap-2"
+  >
+    <Shield className="w-4 h-4" />
+    Staff Login
+  </Link>
+</div>
           </div>
         </div>
       </nav>

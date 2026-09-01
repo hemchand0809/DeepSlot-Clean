@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
 
 // Pages
+import StaffLogin from './pages/StaffPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -79,15 +80,26 @@ function AppRoutes() {
   return (
     <Routes>
       {/* Public Routes */}
-      <Route path="/" element={<LandingPage />} />
-      <Route
-        path="/login"
-        element={
-          <PublicRoute>
-            <LoginPage />
-          </PublicRoute>
-        }
-      />
+
+<Route path="/" element={<LandingPage />} />
+
+<Route
+  path="/staff-login"
+  element={
+    <PublicRoute>
+      <StaffLogin />
+    </PublicRoute>
+  }
+/>
+
+<Route
+  path="/login"
+  element={
+    <PublicRoute>
+      <LoginPage />
+    </PublicRoute>
+  }
+/>
       <Route
         path="/register"
         element={
@@ -248,7 +260,7 @@ function AppContent() {
         <p>
           Developed by{" "}
           <strong className="text-primary-600">
-            Sadamsetty Hemchand
+            Devdevelopers
           </strong>
         </p>
       </footer>

@@ -1,348 +1,390 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
-import type { Profile, UserRole } from '../types';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  ReactNode,
+} from 'react';
 
-const isSupabaseConfigured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
-const isMern = import.meta.env.VITE_USE_MERN === 'true';
-const API_BASE = (import.meta.env.VITE_API_URL as string) || 'http://localhost:5000';
+import type { Profile } from '../types';
+
+const API_BASE =
+  (import.meta.env.VITE_API_URL as string) || 'http://localhost:5000';
 
 interface AuthContextType {
-  user: User | null;
+  user: any | null;
   profile: Profile | null;
-  session: Session | null;
+  session: any | null;
   loading: boolean;
-  signUp: (email: string, password: string, fullName: string, role: UserRole, phone: string, address: string, officeId?: string) => Promise<{ error: Error | null }>;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null; profile?: Profile | null }>;
+
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string,
+    phone: string,
+    address: string
+  ) => Promise<{ error: Error | null }>;
+
+  signIn: (
+    email: string,
+    password: string
+  ) => Promise<{
+    error: Error | null;
+    profile?: Profile | null;
+  }>;
+
+  staffSignIn: (
+    staffId: string,
+    password: string
+  ) => Promise<{
+    error: Error | null;
+    profile?: Profile | null;
+  }>;
+
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<any | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
 
+  /*
+   * Check existing JWT when application starts
+   */
   useEffect(() => {
-    // Get initial session
-    if (isMern) {
-      const token = localStorage.getItem('mern_token');
-      if (!token) {
-        setLoading(false);
-        return () => {};
-      }
+    const token = localStorage.getItem('mern_token');
 
-      // fetch profile
-      fetch(`${API_BASE}/api/profile`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((r) => r.json())
-        .then((data) => {
-          if (data && !data.error) {
-            setProfile(data);
-            setUser({} as User);
-            setSession({} as Session);
-          }
-          setLoading(false);
-        })
-        .catch(() => setLoading(false));
-
-      return () => {};
+    if (!token) {
+      setLoading(false);
+      return;
     }
 
-    if (isSupabaseConfigured) {
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          fetchProfile(session.user.id);
-        } else {
-          setLoading(false);
-        }
-      });
-
-      // Listen for auth changes
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-        console.log('Auth state changed:', event);
-        setSession(session);
-        setUser(session?.user ?? null);
-
-        if (session?.user) {
-          (async () => {
-            await fetchProfile(session.user.id);
-          })();
-        } else {
-          setProfile(null);
-          setLoading(false);
-        }
-      });
-
-      return () => subscription.unsubscribe();
-    }
-
-    // Fallback local dev auth (when Supabase not configured)
-    const devSession = localStorage.getItem('dev_session');
-    const devProfile = localStorage.getItem('dev_profile');
-    if (devSession) {
-      try {
-        const s = JSON.parse(devSession);
-        setSession(s as Session);
-        setUser(s.user as User);
-        if (devProfile) setProfile(JSON.parse(devProfile) as Profile);
-      } catch {
-        // ignore
-      }
-    }
-    setLoading(false);
-    // return noop unsubscribe
-    return () => {};
+    fetchProfile(token);
   }, []);
 
-  async function fetchProfile(userId: string): Promise<Profile | null> {
-    try {
-      if (isMern) {
-        const token = localStorage.getItem('mern_token');
-        if (!token) {
-          setProfile(null);
-          return null;
-        }
-        const res = await fetch(`${API_BASE}/api/profile`, { headers: { Authorization: `Bearer ${token}` } });
-        const data = await res.json();
-        if (!data.error) {
-          const profileData = data as Profile;
-          setProfile(profileData);
-          return profileData;
-        }
-        setProfile(null);
-        return null;
-      }
-
-      if (isSupabaseConfigured) {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', userId)
-          .maybeSingle();
-
-        if (error) {
-          console.error('Error fetching profile:', error);
-          if ((error as any).code === 'PGRST116') {
-            console.log('Profile not found, user needs to complete registration');
-          }
-          setProfile(null);
-          return null;
-        }
-
-        if (data) {
-          const profileData = data as Profile;
-          setProfile(profileData);
-          return profileData;
-        }
-        setProfile(null);
-        return null;
-      }
-
-      const devProfile = localStorage.getItem('dev_profile');
-      if (devProfile) {
-        const profileData = JSON.parse(devProfile) as Profile;
-        setProfile(profileData);
-        return profileData;
-      }
-      setProfile(null);
-      return null;
-    } catch (err) {
-      console.error('Profile fetch error:', err);
-      setProfile(null);
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function signUp(email: string, password: string, fullName: string, role: UserRole, phone: string, address: string, officeId?: string) {
+  /*
+   * Fetch logged-in user's profile
+   */
+  async function fetchProfile(token: string) {
     try {
       setLoading(true);
-      if (isMern) {
-        const res = await fetch(`${API_BASE}/api/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, fullName, role, phone, address, officeId }),
-        });
-        const data = await res.json();
-        if (data.error) {
-          setLoading(false);
-          return { error: new Error(data.error) };
-        }
-        if (data.token) {
-          localStorage.setItem('mern_token', data.token);
-          setProfile(data.profile as Profile);
-          setUser({} as User);
-          setSession({} as Session);
-        }
+
+      const response = await fetch(`${API_BASE}/api/profile`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        localStorage.removeItem('mern_token');
+        setUser(null);
+        setProfile(null);
+        setSession(null);
         setLoading(false);
-        return { error: null };
+        return;
       }
 
-      if (isSupabaseConfigured) {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              full_name: fullName,
-              role: role,
-            }
-          }
-        });
+      setProfile(data);
 
-        if (error) {
-          setLoading(false);
-          return { error };
-        }
+      setUser({
+        id: data.id,
+        email: data.email,
+      });
 
-        if (data.user) {
-          if (data.session) {
-            setSession(data.session);
-            setUser(data.user);
-            await new Promise(resolve => setTimeout(resolve, 1000));
-            await fetchProfile(data.user.id);
-          } else {
-            setLoading(false);
-            return { error: new Error('Please check your email to confirm your account') as Error };
-          }
-        }
+      setSession({
+        access_token: token,
+      });
 
-        setLoading(false);
-        return { error: null };
-      }
-
-      // Dev fallback: store a simple user/profile locally
-      const devUser = { id: 'dev-' + Date.now(), email } as any;
-      const devProfile = { id: devUser.id, full_name: fullName, role, email, phone, address, is_active: true } as Profile;
-      localStorage.setItem('dev_user', JSON.stringify({ email, password, id: devUser.id }));
-      localStorage.setItem('dev_profile', JSON.stringify(devProfile));
-      localStorage.setItem('dev_session', JSON.stringify({ user: devUser }));
-      setUser(devUser);
-      setProfile(devProfile);
-      setSession({} as Session);
       setLoading(false);
-      return { error: null };
-    } catch (err) {
+    } catch (error) {
+      console.error('Profile fetch failed:', error);
+
+      localStorage.removeItem('mern_token');
+
+      setUser(null);
+      setProfile(null);
+      setSession(null);
+
       setLoading(false);
-      return { error: err as Error };
     }
   }
 
+  /*
+   * CITIZEN REGISTRATION
+   */
+  async function signUp(
+    email: string,
+    password: string,
+    fullName: string,
+    phone: string,
+    address: string
+  ) {
+    try {
+      setLoading(true);
+
+      const response = await fetch(`${API_BASE}/api/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          fullName,
+          phone,
+          address,
+
+          // IMPORTANT:
+          // Every self-registered account is a citizen.
+          role: 'citizen',
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        setLoading(false);
+
+        return {
+          error: new Error(
+            data.error || 'Unable to create account'
+          ),
+        };
+      }
+
+      if (data.token) {
+        localStorage.setItem('mern_token', data.token);
+
+        setProfile(data.profile || null);
+
+        setUser({
+          id: data.profile?.id,
+          email: data.profile?.email || email,
+        });
+
+        setSession({
+          access_token: data.token,
+        });
+      }
+
+      setLoading(false);
+
+      return {
+        error: null,
+      };
+    } catch (error) {
+      console.error('Registration failed:', error);
+
+      setLoading(false);
+
+      return {
+        error: error as Error,
+      };
+    }
+  }
+
+  /*
+   * CITIZEN LOGIN
+   */
   async function signIn(email: string, password: string) {
     try {
       setLoading(true);
-      if (isMern) {
-        try {
-          const res = await fetch(`${API_BASE}/api/auth/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password }),
-          });
 
-          if (!res.ok) {
-            const errBody = await res.json().catch(() => ({ error: res.statusText }));
-            setLoading(false);
-            return { error: new Error(errBody.error || res.statusText) };
-          }
-
-          const data = await res.json();
-          if (data.error) {
-            setLoading(false);
-            return { error: new Error(data.error) };
-          }
-
-          if (data.token) {
-            localStorage.setItem('mern_token', data.token);
-            const profileData = data.profile as Profile;
-            setProfile(profileData);
-            setUser({} as User);
-            setSession({} as Session);
-            setLoading(false);
-            return { error: null, profile: profileData };
-          }
-
-          setLoading(false);
-          return { error: null };
-        } catch (err) {
-          console.error('Login request failed', err);
-          setLoading(false);
-          return { error: err as Error };
-        }
-      }
-
-      if (isSupabaseConfigured) {
-        const { data, error } = await supabase.auth.signInWithPassword({
+      const response = await fetch(`${API_BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
           email,
           password,
-        });
+        }),
+      });
 
-        if (error) {
-          setLoading(false);
-          return { error };
-        }
+      const data = await response.json();
 
-        let profileData: Profile | null = null;
-        if (data.user) {
-          setSession(data.session);
-          setUser(data.user);
-          profileData = await fetchProfile(data.user.id);
-        }
-
-        return { error: null, profile: profileData ?? null };
-      }
-
-      // Dev fallback sign-in
-      const dev = localStorage.getItem('dev_user');
-      if (!dev) {
+      if (!response.ok || data.error) {
         setLoading(false);
-        return { error: new Error('No local dev user. Please register first.') };
-      }
-      const parsed = JSON.parse(dev);
-      if (parsed.email !== email || parsed.password !== password) {
-        setLoading(false);
-        return { error: new Error('Invalid credentials') };
+
+        return {
+          error: new Error(
+            data.error || 'Invalid email or password'
+          ),
+        };
       }
 
-      const devUser = { id: parsed.id, email } as any;
-      const devProfile = localStorage.getItem('dev_profile') ? (JSON.parse(localStorage.getItem('dev_profile')!) as Profile) : null;
-      setUser(devUser);
-      setProfile(devProfile ?? null);
-      localStorage.setItem('dev_session', JSON.stringify({ user: devUser }));
-      setSession({} as Session);
+      if (!data.token || !data.profile) {
+        setLoading(false);
+
+        return {
+          error: new Error('Invalid response from server'),
+        };
+      }
+
+      /*
+       * Only allow citizen through normal login
+       */
+      if (data.profile.role !== 'citizen') {
+        setLoading(false);
+
+        return {
+          error: new Error(
+            'This login is only for citizens. Staff members must use Staff Login.'
+          ),
+        };
+      }
+
+      localStorage.setItem('mern_token', data.token);
+
+      setProfile(data.profile);
+
+      setUser({
+        id: data.profile.id,
+        email: data.profile.email || email,
+      });
+
+      setSession({
+        access_token: data.token,
+      });
+
       setLoading(false);
-      return { error: null, profile: devProfile ?? null };
-    } catch (err) {
+
+      return {
+        error: null,
+        profile: data.profile,
+      };
+    } catch (error) {
+      console.error('Citizen login failed:', error);
+
       setLoading(false);
-      return { error: err as Error };
+
+      return {
+        error: error as Error,
+      };
     }
   }
 
+  /*
+   * OFFICER / STAFF LOGIN
+   */
+  async function staffSignIn(
+    staffId: string,
+    password: string
+  ) {
+    try {
+      setLoading(true);
+
+      const response = await fetch(
+        `${API_BASE}/api/auth/staff-login`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            staffId,
+            password,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        setLoading(false);
+
+        return {
+          error: new Error(
+            data.error || 'Invalid Staff ID or password'
+          ),
+        };
+      }
+
+      if (!data.token || !data.profile) {
+        setLoading(false);
+
+        return {
+          error: new Error('Invalid response from server'),
+        };
+      }
+
+      /*
+       * Staff login must be officer
+       */
+      if (data.profile.role !== 'officer') {
+        setLoading(false);
+
+        return {
+          error: new Error(
+            'This account is not authorized for staff login.'
+          ),
+        };
+      }
+
+      localStorage.setItem('mern_token', data.token);
+
+      setProfile(data.profile);
+
+      setUser({
+        id: data.profile.id,
+        email: data.profile.email,
+      });
+
+      setSession({
+        access_token: data.token,
+      });
+
+      setLoading(false);
+
+      return {
+        error: null,
+        profile: data.profile,
+      };
+    } catch (error) {
+      console.error('Staff login failed:', error);
+
+      setLoading(false);
+
+      return {
+        error: error as Error,
+      };
+    }
+  }
+
+  /*
+   * LOGOUT
+   */
   async function signOut() {
     try {
-      if (isSupabaseConfigured) {
-        await supabase.auth.signOut();
-      } else if (isMern) {
-        localStorage.removeItem('mern_token');
-      } else {
-        localStorage.removeItem('dev_session');
-      }
+      localStorage.removeItem('mern_token');
+
       setUser(null);
       setProfile(null);
       setSession(null);
     } catch (error) {
-      console.error('Error signing out:', error);
+      console.error('Logout failed:', error);
     }
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, session, loading, signUp, signIn, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        session,
+        loading,
+        signUp,
+        signIn,
+        staffSignIn,
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -350,8 +392,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+
+  if (!context) {
+    throw new Error(
+      'useAuth must be used within an AuthProvider'
+    );
   }
+
   return context;
 }
