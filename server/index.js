@@ -1766,6 +1766,7 @@ writeData(
 );
 
 // Create notification
+// Create notification for citizen
 createNotification({
   user_id: user_id,
   title: 'Appointment Confirmed',
@@ -1773,6 +1774,48 @@ createNotification({
   type: 'success',
   appointment_id: newAppointment.id,
 });
+
+// Notify officers of the selected office
+try {
+  let officers = [];
+
+  if (useMongoose) {
+    officers = await User.find({
+      role: 'officer',
+      officeId: office_id,
+    }).select('_id fullName email staffId officeId');
+  } else {
+    const users = readData(
+      path.join(DATA_DIR, 'users.json')
+    );
+
+    officers = users.filter(
+      (u) =>
+        u.role === 'officer' &&
+        String(u.officeId || '') === String(office_id)
+    );
+  }
+
+  officers.forEach((officer) => {
+    createNotification({
+      user_id: officer._id || officer.id,
+      title: 'New Appointment',
+      message: `A new appointment ${booking_id} has been booked for ${scheduled_date} at ${scheduled_time}.`,
+      type: 'info',
+      appointment_id: newAppointment.id,
+    });
+  });
+
+  console.log(
+    `Officer notifications created: ${officers.length}`
+  );
+
+} catch (notificationError) {
+  console.error(
+    'OFFICER NOTIFICATION ERROR:',
+    notificationError
+  );
+}
 
 console.log(
   "========== APPOINTMENT SAVED =========="
@@ -1811,6 +1854,9 @@ const service = readData(
 
 console.log("Office:", office);
 console.log("Service:", service);
+
+
+
 
 // Send confirmation email
 if (profile && profile.email) {
