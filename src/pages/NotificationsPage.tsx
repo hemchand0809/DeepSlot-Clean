@@ -24,7 +24,7 @@ interface Notification {
 
 const API_BASE =
   import.meta.env.VITE_API_URL ||
-  'http://localhost:5000';
+  'https://deepslot-clean.onrender.com';
 
 export default function NotificationsPage() {
     const { profile } = useAuth();
@@ -163,17 +163,12 @@ export default function NotificationsPage() {
     }
   }
 
-  async function handleAppointmentAction(
+async function handleAppointmentAction(
   appointmentId: string,
   status: 'accepted' | 'rejected'
 ) {
   try {
-    const token =
-      localStorage.getItem('mern_token');
-
-    if (!token) {
-      throw new Error('Session expired');
-    }
+    const token = localStorage.getItem('mern_token');
 
     const response = await fetch(
       `${API_BASE}/api/appointments/${appointmentId}/status`,
@@ -183,20 +178,40 @@ export default function NotificationsPage() {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          status,
-        }),
+        body: JSON.stringify({ status }),
       }
     );
 
-    const data = await response.json();
+    // First read as text so HTML errors don't cause JSON parsing error
+    const responseText = await response.text();
 
-    if (!response.ok) {
+    let data;
+
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      console.error('Server returned non-JSON response:', responseText);
+
       throw new Error(
-        data.error ||
-          'Failed to update appointment'
+        `Server returned ${response.status} instead of JSON`
       );
     }
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Failed to update appointment');
+    }
+
+    setNotifications((previous) =>
+      previous.map((notification) =>
+        String(notification.appointment_id) === String(appointmentId)
+          ? {
+              ...notification,
+              action_status: status,
+              is_read: true,
+            }
+          : notification
+      )
+    );
 
     toast.success(
       status === 'accepted'
@@ -204,15 +219,11 @@ export default function NotificationsPage() {
         : 'Appointment rejected'
     );
 
-    // Refresh notifications
-    await fetchNotifications();
-
   } catch (error: any) {
-    console.error(error);
+    console.error('APPOINTMENT ACTION ERROR:', error);
 
     toast.error(
-      error?.message ||
-        'Failed to update appointment'
+      error?.message || 'Failed to update appointment'
     );
   }
 }
@@ -450,7 +461,7 @@ export default function NotificationsPage() {
       Appointment Rejected
     </div>
   )}
-  
+
 
                       <div className="mt-3 flex items-center justify-between">
 
