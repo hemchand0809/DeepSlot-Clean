@@ -296,6 +296,872 @@ app.get('/api/offices', (req, res) => {
   res.json(JSON.parse(content));
 });
 
+// ===============================
+// ADMIN OFFICE MANAGEMENT
+// ===============================
+
+// Add Office
+app.post('/api/admin/offices', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const {
+      name,
+      code,
+      address,
+      district,
+      state,
+      pincode,
+      phone,
+      email,
+    } = req.body;
+
+    if (!name || !code || !address || !district || !state) {
+      return res.status(400).json({
+        error: 'Name, code, address, district and state are required',
+      });
+    }
+
+    const officesPath = path.join(
+      DATA_DIR,
+      'offices.json'
+    );
+
+    const offices = readData(officesPath);
+
+    const existing = offices.find(
+      (office) =>
+        String(office.code || '').toLowerCase() ===
+        String(code).trim().toLowerCase()
+    );
+
+    if (existing) {
+      return res.status(400).json({
+        error: 'Office code already exists',
+      });
+    }
+
+    const newOffice = {
+      id: uuidv4(),
+      name: String(name).trim(),
+      code: String(code).trim(),
+      address: String(address).trim(),
+      district: String(district).trim(),
+      state: String(state).trim(),
+      pincode: pincode ? String(pincode).trim() : '',
+      phone: phone ? String(phone).trim() : '',
+      email: email ? String(email).trim() : '',
+      is_active: true,
+      created_at: new Date().toISOString(),
+    };
+
+    offices.push(newOffice);
+
+    fs.writeFileSync(
+      officesPath,
+      JSON.stringify(offices, null, 2)
+    );
+
+    res.status(201).json(newOffice);
+
+  } catch (error) {
+    console.error('ADD OFFICE ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to add office',
+    });
+  }
+});
+
+
+// Edit Office
+app.put('/api/admin/offices/:id', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const officesPath = path.join(
+      DATA_DIR,
+      'offices.json'
+    );
+
+    const offices = readData(officesPath);
+
+    const index = offices.findIndex(
+      (office) =>
+        String(office.id) === String(req.params.id)
+    );
+
+    if (index === -1) {
+      return res.status(404).json({
+        error: 'Office not found',
+      });
+    }
+
+    const {
+      name,
+      code,
+      address,
+      district,
+      state,
+      pincode,
+      phone,
+      email,
+      is_active,
+    } = req.body;
+
+    if (code) {
+      const duplicate = offices.find(
+        (office, officeIndex) =>
+          officeIndex !== index &&
+          String(office.code || '').toLowerCase() ===
+            String(code).trim().toLowerCase()
+      );
+
+      if (duplicate) {
+        return res.status(400).json({
+          error: 'Office code already exists',
+        });
+      }
+    }
+
+    const office = offices[index];
+
+    offices[index] = {
+      ...office,
+
+      ...(name !== undefined && {
+        name: String(name).trim(),
+      }),
+
+      ...(code !== undefined && {
+        code: String(code).trim(),
+      }),
+
+      ...(address !== undefined && {
+        address: String(address).trim(),
+      }),
+
+      ...(district !== undefined && {
+        district: String(district).trim(),
+      }),
+
+      ...(state !== undefined && {
+        state: String(state).trim(),
+      }),
+
+      ...(pincode !== undefined && {
+        pincode: String(pincode).trim(),
+      }),
+
+      ...(phone !== undefined && {
+        phone: String(phone).trim(),
+      }),
+
+      ...(email !== undefined && {
+        email: String(email).trim(),
+      }),
+
+      ...(is_active !== undefined && {
+        is_active: Boolean(is_active),
+      }),
+
+      updated_at: new Date().toISOString(),
+    };
+
+    fs.writeFileSync(
+      officesPath,
+      JSON.stringify(offices, null, 2)
+    );
+
+    res.json(offices[index]);
+
+  } catch (error) {
+    console.error('UPDATE OFFICE ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to update office',
+    });
+  }
+});
+
+
+// Deactivate / Delete Office
+app.delete('/api/admin/offices/:id', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const officesPath = path.join(
+      DATA_DIR,
+      'offices.json'
+    );
+
+    const offices = readData(officesPath);
+
+    const index = offices.findIndex(
+      (office) =>
+        String(office.id) === String(req.params.id)
+    );
+
+    if (index === -1) {
+      return res.status(404).json({
+        error: 'Office not found',
+      });
+    }
+
+    // Soft delete
+    offices[index].is_active = false;
+    offices[index].updated_at =
+      new Date().toISOString();
+
+    fs.writeFileSync(
+      officesPath,
+      JSON.stringify(offices, null, 2)
+    );
+
+    res.json({
+      message: 'Office deactivated successfully',
+      office: offices[index],
+    });
+
+  } catch (error) {
+    console.error('DELETE OFFICE ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to deactivate office',
+    });
+  }
+});// ===============================
+// ADMIN OFFICE MANAGEMENT
+// ===============================
+
+// Add Office
+app.post('/api/admin/offices', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const {
+      name,
+      code,
+      address,
+      district,
+      state,
+      pincode,
+      phone,
+      email,
+    } = req.body;
+
+    if (!name || !code || !address || !district || !state) {
+      return res.status(400).json({
+        error: 'Name, code, address, district and state are required',
+      });
+    }
+
+    const officesPath = path.join(
+      DATA_DIR,
+      'offices.json'
+    );
+
+    const offices = readData(officesPath);
+
+    const existing = offices.find(
+      (office) =>
+        String(office.code || '').toLowerCase() ===
+        String(code).trim().toLowerCase()
+    );
+
+    if (existing) {
+      return res.status(400).json({
+        error: 'Office code already exists',
+      });
+    }
+
+    const newOffice = {
+      id: uuidv4(),
+      name: String(name).trim(),
+      code: String(code).trim(),
+      address: String(address).trim(),
+      district: String(district).trim(),
+      state: String(state).trim(),
+      pincode: pincode ? String(pincode).trim() : '',
+      phone: phone ? String(phone).trim() : '',
+      email: email ? String(email).trim() : '',
+      is_active: true,
+      created_at: new Date().toISOString(),
+    };
+
+    offices.push(newOffice);
+
+    fs.writeFileSync(
+      officesPath,
+      JSON.stringify(offices, null, 2)
+    );
+
+    res.status(201).json(newOffice);
+
+  } catch (error) {
+    console.error('ADD OFFICE ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to add office',
+    });
+  }
+});
+
+
+// Edit Office
+app.put('/api/admin/offices/:id', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const officesPath = path.join(
+      DATA_DIR,
+      'offices.json'
+    );
+
+    const offices = readData(officesPath);
+
+    const index = offices.findIndex(
+      (office) =>
+        String(office.id) === String(req.params.id)
+    );
+
+    if (index === -1) {
+      return res.status(404).json({
+        error: 'Office not found',
+      });
+    }
+
+    const {
+      name,
+      code,
+      address,
+      district,
+      state,
+      pincode,
+      phone,
+      email,
+      is_active,
+    } = req.body;
+
+    if (code) {
+      const duplicate = offices.find(
+        (office, officeIndex) =>
+          officeIndex !== index &&
+          String(office.code || '').toLowerCase() ===
+            String(code).trim().toLowerCase()
+      );
+
+      if (duplicate) {
+        return res.status(400).json({
+          error: 'Office code already exists',
+        });
+      }
+    }
+
+    const office = offices[index];
+
+    offices[index] = {
+      ...office,
+
+      ...(name !== undefined && {
+        name: String(name).trim(),
+      }),
+
+      ...(code !== undefined && {
+        code: String(code).trim(),
+      }),
+
+      ...(address !== undefined && {
+        address: String(address).trim(),
+      }),
+
+      ...(district !== undefined && {
+        district: String(district).trim(),
+      }),
+
+      ...(state !== undefined && {
+        state: String(state).trim(),
+      }),
+
+      ...(pincode !== undefined && {
+        pincode: String(pincode).trim(),
+      }),
+
+      ...(phone !== undefined && {
+        phone: String(phone).trim(),
+      }),
+
+      ...(email !== undefined && {
+        email: String(email).trim(),
+      }),
+
+      ...(is_active !== undefined && {
+        is_active: Boolean(is_active),
+      }),
+
+      updated_at: new Date().toISOString(),
+    };
+
+    fs.writeFileSync(
+      officesPath,
+      JSON.stringify(offices, null, 2)
+    );
+
+    res.json(offices[index]);
+
+  } catch (error) {
+    console.error('UPDATE OFFICE ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to update office',
+    });
+  }
+});
+
+
+// Deactivate / Delete Office
+app.delete('/api/admin/offices/:id', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const officesPath = path.join(
+      DATA_DIR,
+      'offices.json'
+    );
+
+    const offices = readData(officesPath);
+
+    const index = offices.findIndex(
+      (office) =>
+        String(office.id) === String(req.params.id)
+    );
+
+    if (index === -1) {
+      return res.status(404).json({
+        error: 'Office not found',
+      });
+    }
+
+    // Soft delete
+    offices[index].is_active = false;
+    offices[index].updated_at =
+      new Date().toISOString();
+
+    fs.writeFileSync(
+      officesPath,
+      JSON.stringify(offices, null, 2)
+    );
+
+    res.json({
+      message: 'Office deactivated successfully',
+      office: offices[index],
+    });
+
+  } catch (error) {
+    console.error('DELETE OFFICE ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to deactivate office',
+    });
+  }
+});// ===============================
+// ADMIN OFFICE MANAGEMENT
+// ===============================
+
+// Add Office
+app.post('/api/admin/offices', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const {
+      name,
+      code,
+      address,
+      district,
+      state,
+      pincode,
+      phone,
+      email,
+    } = req.body;
+
+    if (!name || !code || !address || !district || !state) {
+      return res.status(400).json({
+        error: 'Name, code, address, district and state are required',
+      });
+    }
+
+    const officesPath = path.join(
+      DATA_DIR,
+      'offices.json'
+    );
+
+    const offices = readData(officesPath);
+
+    const existing = offices.find(
+      (office) =>
+        String(office.code || '').toLowerCase() ===
+        String(code).trim().toLowerCase()
+    );
+
+    if (existing) {
+      return res.status(400).json({
+        error: 'Office code already exists',
+      });
+    }
+
+    const newOffice = {
+      id: uuidv4(),
+      name: String(name).trim(),
+      code: String(code).trim(),
+      address: String(address).trim(),
+      district: String(district).trim(),
+      state: String(state).trim(),
+      pincode: pincode ? String(pincode).trim() : '',
+      phone: phone ? String(phone).trim() : '',
+      email: email ? String(email).trim() : '',
+      is_active: true,
+      created_at: new Date().toISOString(),
+    };
+
+    offices.push(newOffice);
+
+    fs.writeFileSync(
+      officesPath,
+      JSON.stringify(offices, null, 2)
+    );
+
+    res.status(201).json(newOffice);
+
+  } catch (error) {
+    console.error('ADD OFFICE ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to add office',
+    });
+  }
+});
+
+
+// Edit Office
+app.put('/api/admin/offices/:id', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const officesPath = path.join(
+      DATA_DIR,
+      'offices.json'
+    );
+
+    const offices = readData(officesPath);
+
+    const index = offices.findIndex(
+      (office) =>
+        String(office.id) === String(req.params.id)
+    );
+
+    if (index === -1) {
+      return res.status(404).json({
+        error: 'Office not found',
+      });
+    }
+
+    const {
+      name,
+      code,
+      address,
+      district,
+      state,
+      pincode,
+      phone,
+      email,
+      is_active,
+    } = req.body;
+
+    if (code) {
+      const duplicate = offices.find(
+        (office, officeIndex) =>
+          officeIndex !== index &&
+          String(office.code || '').toLowerCase() ===
+            String(code).trim().toLowerCase()
+      );
+
+      if (duplicate) {
+        return res.status(400).json({
+          error: 'Office code already exists',
+        });
+      }
+    }
+
+    const office = offices[index];
+
+    offices[index] = {
+      ...office,
+
+      ...(name !== undefined && {
+        name: String(name).trim(),
+      }),
+
+      ...(code !== undefined && {
+        code: String(code).trim(),
+      }),
+
+      ...(address !== undefined && {
+        address: String(address).trim(),
+      }),
+
+      ...(district !== undefined && {
+        district: String(district).trim(),
+      }),
+
+      ...(state !== undefined && {
+        state: String(state).trim(),
+      }),
+
+      ...(pincode !== undefined && {
+        pincode: String(pincode).trim(),
+      }),
+
+      ...(phone !== undefined && {
+        phone: String(phone).trim(),
+      }),
+
+      ...(email !== undefined && {
+        email: String(email).trim(),
+      }),
+
+      ...(is_active !== undefined && {
+        is_active: Boolean(is_active),
+      }),
+
+      updated_at: new Date().toISOString(),
+    };
+
+    fs.writeFileSync(
+      officesPath,
+      JSON.stringify(offices, null, 2)
+    );
+
+    res.json(offices[index]);
+
+  } catch (error) {
+    console.error('UPDATE OFFICE ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to update office',
+    });
+  }
+});
+
+
+// Deactivate / Delete Office
+app.delete('/api/admin/offices/:id', authMiddleware, async (req, res) => {
+  try {
+    let user;
+
+    if (useMongoose) {
+      user = await User.findById(req.user.id).select('-passwordHash');
+    } else {
+      user = await dbFile.findUserById(req.user.id);
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({
+        error: 'Admin access required',
+      });
+    }
+
+    const officesPath = path.join(
+      DATA_DIR,
+      'offices.json'
+    );
+
+    const offices = readData(officesPath);
+
+    const index = offices.findIndex(
+      (office) =>
+        String(office.id) === String(req.params.id)
+    );
+
+    if (index === -1) {
+      return res.status(404).json({
+        error: 'Office not found',
+      });
+    }
+
+    // Soft delete
+    offices[index].is_active = false;
+    offices[index].updated_at =
+      new Date().toISOString();
+
+    fs.writeFileSync(
+      officesPath,
+      JSON.stringify(offices, null, 2)
+    );
+
+    res.json({
+      message: 'Office deactivated successfully',
+      office: offices[index],
+    });
+
+  } catch (error) {
+    console.error('DELETE OFFICE ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to deactivate office',
+    });
+  }
+});
+
 app.post('/api/auth/register', async (req, res) => {
   const { email, password, fullName, role, phone, address, officeId } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'Email & password required' });

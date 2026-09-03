@@ -85,78 +85,162 @@ export default function AdminOfficesPage() {
   }
 }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  async function handleSubmit(e: React.FormEvent) {
+  e.preventDefault();
 
-    try {
-      if (editingOffice) {
-        const { error } = await supabase
-          .from('offices')
-          .update(formData)
-          .eq('id', editingOffice.id);
+  try {
+    setSaving(true);
 
-        if (error) throw error;
-        toast.success('Office updated successfully');
-      } else {
-        const { error } = await supabase
-          .from('offices')
-          .insert({ ...formData, is_active: true });
+    const token = localStorage.getItem('mern_token');
 
-        if (error) throw error;
-        toast.success('Office created successfully');
-      }
-
-      setShowModal(false);
-      setEditingOffice(null);
-      setFormData({
-        name: '',
-        code: '',
-        address: '',
-        district: '',
-        state: 'Andhra Pradesh',
-        pincode: '',
-        phone: '',
-        email: '',
-      });
-      fetchOffices();
-    } catch (error: any) {
-      console.error('Error saving office:', error);
-      toast.error(error.message || 'Failed to save office');
+    if (!token) {
+      throw new Error('Admin session expired. Please login again.');
     }
-  };
+
+    const API_BASE =
+      import.meta.env.VITE_API_URL ||
+      'http://localhost:5000';
+
+    const url = editingOffice
+      ? `${API_BASE}/api/admin/offices/${editingOffice.id}`
+      : `${API_BASE}/api/admin/offices`;
+
+    const method = editingOffice ? 'PUT' : 'POST';
+
+    const response = await fetch(url, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        name: formData.name,
+        code: formData.code,
+        address: formData.address,
+        district: formData.district,
+        state: formData.state,
+        pincode: formData.pincode,
+        phone: formData.phone,
+        email: formData.email,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || 'Failed to save office'
+      );
+    }
+
+    toast.success(
+      editingOffice
+        ? 'Office updated successfully'
+        : 'Office added successfully'
+    );
+
+    setShowModal(false);
+    setEditingOffice(null);
+
+    setFormData({
+      name: '',
+      code: '',
+      address: '',
+      district: '',
+      state: '',
+      pincode: '',
+      phone: '',
+      email: '',
+    });
+
+    await fetchOffices();
+
+  } catch (error: any) {
+    console.error('Office save error:', error);
+
+    toast.error(
+      error?.message || 'Failed to save office'
+    );
+  } finally {
+    setSaving(false);
+  }
+}
 
   const handleEdit = (office: Office) => {
-    setEditingOffice(office);
-    setFormData({
-      name: office.name,
-      code: office.code,
-      address: office.address,
-      district: office.district,
-      state: office.state,
-      pincode: office.pincode,
-      phone: office.phone || '',
-      email: office.email || '',
-    });
-    setShowModal(true);
-  };
+  setEditingOffice(office);
 
-  const handleDelete = async (officeId: string) => {
-    if (!confirm('Are you sure you want to delete this office?')) return;
+  setFormData({
+    name: office.name || '',
+    code: office.code || '',
+    address: office.address || '',
+    district: office.district || '',
+    state: office.state || '',
+    pincode: office.pincode || '',
+    phone: office.phone || '',
+    email: office.email || '',
+  });
 
-    try {
-      const { error } = await supabase
-        .from('offices')
-        .update({ is_active: false })
-        .eq('id', officeId);
+  setShowModal(true);
+};
 
-      if (error) throw error;
-      toast.success('Office deactivated');
-      fetchOffices();
-    } catch (error: any) {
-      console.error('Error deleting office:', error);
-      toast.error(error.message || 'Failed to delete office');
+  async function handleDelete(id: string) {
+  try {
+    const confirmed = window.confirm(
+      'Are you sure you want to deactivate this office?'
+    );
+
+    if (!confirmed) return;
+
+    const token = localStorage.getItem('mern_token');
+
+    if (!token) {
+      throw new Error(
+        'Admin session expired. Please login again.'
+      );
     }
-  };
+
+    const API_BASE =
+      import.meta.env.VITE_API_URL ||
+      'http://localhost:5000';
+
+    const response = await fetch(
+      `${API_BASE}/api/admin/offices/${id}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || 'Failed to deactivate office'
+      );
+    }
+
+    toast.success(
+      'Office deactivated successfully'
+    );
+
+    await fetchOffices();
+
+  } catch (error: any) {
+    console.error(
+      'Office delete error:',
+      error
+    );
+
+    toast.error(
+      error?.message ||
+        'Failed to deactivate office'
+    );
+  }
+}
 
   const filteredOffices = offices.filter(
     (office) =>
