@@ -53,6 +53,7 @@ export default function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   type Theme = 'light' | 'dark' | 'night';
   const [theme, setTheme] = useState<Theme>('light');
 
@@ -73,6 +74,50 @@ export default function Layout({ children }: LayoutProps) {
     // persist
     localStorage.setItem('theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+  const fetchUnreadCount = async () => {
+    const token = localStorage.getItem('mern_token');
+
+    if (!token || !profile) {
+      setUnreadCount(0);
+      return;
+    }
+
+    try {
+      const API_BASE =
+        (import.meta.env.VITE_API_URL as string) ||
+        'http://localhost:5000';
+
+      const response = await fetch(
+        `${API_BASE}/api/notifications/unread-count`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        setUnreadCount(0);
+        return;
+      }
+
+      const data = await response.json();
+      setUnreadCount(Number(data.count) || 0);
+    } catch (error) {
+      console.error('Failed to fetch notification count:', error);
+      setUnreadCount(0);
+    }
+  };
+
+  fetchUnreadCount();
+
+  // Check for new notifications every 30 seconds
+  const interval = setInterval(fetchUnreadCount, 30000);
+
+  return () => clearInterval(interval);
+}, [profile, location.pathname]);
 
   const links = profile?.role === 'admin' ? adminLinks
     : profile?.role === 'officer' ? officerLinks
@@ -181,12 +226,22 @@ export default function Layout({ children }: LayoutProps) {
             <div className="flex items-center gap-4">
               <LocationAccess />
               <Link
-                to="/notifications"
-                className="relative p-2 rounded-lg hover:bg-secondary-100 dark:hover:bg-secondary-800"
-              >
-                <Bell className="w-6 h-6 text-secondary-600 dark:text-secondary-400" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-error-500 rounded-full" />
-              </Link>
+  to="/notifications"
+  className="relative p-2 rounded-lg hover:bg-secondary-100 dark:hover:bg-secondary-800"
+  title={
+    unreadCount > 0
+      ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}`
+      : 'Notifications'
+  }
+>
+  <Bell className="w-6 h-6 text-secondary-600 dark:text-secondary-400" />
+
+  {unreadCount > 0 && (
+    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-error-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white dark:border-secondary-900">
+      {unreadCount > 99 ? '99+' : unreadCount}
+    </span>
+  )}
+</Link>
               <button
                 onClick={() => setProfileOpen((open) => !open)}
                 className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center"
