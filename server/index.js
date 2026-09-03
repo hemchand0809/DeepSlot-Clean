@@ -58,6 +58,10 @@ const DATA_DIR = path.join(__dirname, 'data');
 const SERVICES_FILE = path.join(DATA_DIR, 'services.json');
 const SLOTS_FILE = path.join(DATA_DIR, 'slots.json');
 const APPOINTMENTS_FILE = path.join(DATA_DIR, 'appointments.json');
+const NOTIFICATIONS_FILE = path.join(
+  DATA_DIR,
+  'notifications.json'
+);
 
 function readData(filePath) {
   if (!fs.existsSync(filePath)) return [];
