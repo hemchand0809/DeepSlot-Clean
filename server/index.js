@@ -1781,6 +1781,7 @@ createNotification({
   action_status: 'pending',
 });
 
+
 // Notify officers of the selected office
 try {
   let officers = [];
@@ -1804,12 +1805,13 @@ try {
 
   officers.forEach((officer) => {
     createNotification({
-      user_id: officer._id || officer.id,
-      title: 'New Appointment',
-      message: `A new appointment ${booking_id} has been booked for ${scheduled_date} at ${scheduled_time}.`,
-      type: 'info',
-      appointment_id: newAppointment.id,
-    });
+  user_id: officer.id,
+  title: 'New Appointment',
+  message: `New appointment ${appointment.booking_id} has been created.`,
+  type: 'info',
+  appointment_id: appointment.id,
+  action_status: 'pending',
+});
   });
 
   console.log(
