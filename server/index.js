@@ -1773,6 +1773,7 @@ createNotification({
   message: `Your appointment ${booking_id} has been successfully booked for ${scheduled_date} at ${scheduled_time}.`,
   type: 'success',
   appointment_id: newAppointment.id,
+  action_status: 'pending',
 });
 
 // Notify officers of the selected office
@@ -2018,29 +2019,20 @@ function createNotification({
   message,
   type = 'info',
   appointment_id = null,
+  action_status = null,
 }) {
   try {
-    const notifications =
-      readData(NOTIFICATIONS_FILE);
-
-    const notification = {
-      id: uuidv4(),
-
-      user_id: String(user_id),
-
-      title,
-
-      message,
-
-      type,
-
-      appointment_id,
-
-      is_read: false,
-
-      created_at:
-        new Date().toISOString(),
-    };
+   const notification = {
+  id: Date.now().toString(),
+  user_id,
+  title,
+  message,
+  type,
+  appointment_id,
+  action_status,
+  is_read: false,
+  created_at: new Date().toISOString(),
+};
 
     notifications.push(notification);
 
@@ -2247,6 +2239,120 @@ app.patch(
 );
 
 const PORT = process.env.PORT || 5000;
+
+// ==========================================
+// OFFICER ACCEPT / REJECT APPOINTMENT
+// ==========================================
+
+app.patch('/api/appointments/:id/status', authMiddleware, async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  // Only officer can accept/reject
+  if (req.user.role !== 'officer') {
+    return res.status(403).json({
+      error: 'Only officers can accept or reject appointments'
+    });
+  }
+
+  if (!['accepted', 'rejected'].includes(status)) {
+    return res.status(400).json({
+      error: 'Invalid status'
+    });
+  }
+
+  try {
+    const appointments = readData(APPOINTMENTS_FILE);
+
+    const appointmentIndex = appointments.findIndex(
+      (appointment) =>
+        String(appointment.id) === String(id)
+    );
+
+    if (appointmentIndex === -1) {
+      return res.status(404).json({
+        error: 'Appointment not found'
+      });
+    }
+
+    const appointment = appointments[appointmentIndex];
+
+    // Update appointment
+    appointment.status = status;
+    appointment.officer_id = req.user.id;
+    appointment.updated_at = new Date().toISOString();
+
+    appointments[appointmentIndex] = appointment;
+
+    writeData(
+      APPOINTMENTS_FILE,
+      appointments
+    );
+    // Update officer notification
+const notifications = readData(
+  NOTIFICATIONS_FILE
+);
+
+const notificationIndex =
+  notifications.findIndex(
+    (notification) =>
+      String(notification.appointment_id) ===
+        String(appointment.id) &&
+      String(notification.user_id) ===
+        String(req.user.id)
+  );
+
+if (notificationIndex !== -1) {
+  notifications[notificationIndex].action_status =
+    status;
+
+  notifications[notificationIndex].is_read =
+    true;
+
+  writeData(
+    NOTIFICATIONS_FILE,
+    notifications
+  );
+}
+
+    // Notify citizen
+    createNotification({
+      user_id: appointment.user_id,
+      title:
+        status === 'accepted'
+          ? 'Appointment Accepted'
+          : 'Appointment Rejected',
+      message:
+        status === 'accepted'
+          ? `Your appointment ${appointment.booking_id} has been accepted by the officer.`
+          : `Your appointment ${appointment.booking_id} has been rejected by the officer.`,
+      type:
+        status === 'accepted'
+          ? 'success'
+          : 'error',
+      appointment_id: appointment.id,
+    });
+
+    console.log(
+      `Appointment ${appointment.booking_id} ${status} by officer ${req.user.id}`
+    );
+
+    return res.json({
+      success: true,
+      appointment
+    });
+
+  } catch (error) {
+    console.error(
+      'APPOINTMENT STATUS ERROR:',
+      error
+    );
+
+    return res.status(500).json({
+      error: 'Failed to update appointment status'
+    });
+  }
+});
 
 app.listen(PORT, () => {
   console.log(`Server listening on ${PORT}`);

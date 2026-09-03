@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 import {
   Bell,
   Check,
@@ -16,6 +17,7 @@ interface Notification {
   message: string;
   type: string;
   appointment_id?: string | null;
+  action_status?: 'pending' | 'accepted' | 'rejected' | null;
   is_read: boolean;
   created_at: string;
 }
@@ -25,7 +27,9 @@ const API_BASE =
   'http://localhost:5000';
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] =
+    const { profile } = useAuth();
+
+    const [notifications, setNotifications] =
     useState<Notification[]>([]);
 
   const [loading, setLoading] =
@@ -158,6 +162,61 @@ export default function NotificationsPage() {
       );
     }
   }
+
+  async function handleAppointmentAction(
+  appointmentId: string,
+  status: 'accepted' | 'rejected'
+) {
+  try {
+    const token =
+      localStorage.getItem('mern_token');
+
+    if (!token) {
+      throw new Error('Session expired');
+    }
+
+    const response = await fetch(
+      `${API_BASE}/api/appointments/${appointmentId}/status`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          status,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error ||
+          'Failed to update appointment'
+      );
+    }
+
+    toast.success(
+      status === 'accepted'
+        ? 'Appointment accepted'
+        : 'Appointment rejected'
+    );
+
+    // Refresh notifications
+    await fetchNotifications();
+
+  } catch (error: any) {
+    console.error(error);
+
+    toast.error(
+      error?.message ||
+        'Failed to update appointment'
+    );
+  }
+}
+
 
   useEffect(() => {
     fetchNotifications();
@@ -332,6 +391,66 @@ export default function NotificationsPage() {
                       <p className="mt-1 text-sm text-secondary-600">
                         {notification.message}
                       </p>
+
+                      {/* Officer appointment actions */}
+{profile?.role === 'officer' &&
+  notification.title === 'New Appointment' &&
+  notification.appointment_id &&
+  notification.action_status === 'pending' && (
+    <div className="mt-4 flex gap-3">
+      
+      <button
+        onClick={(event) => {
+          event.stopPropagation();
+
+          handleAppointmentAction(
+            notification.appointment_id!,
+            'accepted'
+          );
+        }}
+        className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 transition"
+      >
+        <Check className="w-4 h-4" />
+        Accept
+      </button>
+
+      <button
+        onClick={(event) => {
+          event.stopPropagation();
+
+          handleAppointmentAction(
+            notification.appointment_id!,
+            'rejected'
+          );
+        }}
+        className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition"
+      >
+        <AlertCircle className="w-4 h-4" />
+        Reject
+      </button>
+
+    </div>
+)}
+
+{/* Appointment action result */}
+{profile?.role === 'officer' &&
+  notification.title === 'New Appointment' &&
+  notification.action_status === 'accepted' && (
+    <div className="mt-4 flex items-center gap-2 text-sm font-medium text-green-600">
+      <Check className="w-4 h-4" />
+      Appointment Accepted
+    </div>
+  )}
+
+{profile?.role === 'officer' &&
+  notification.title === 'New Appointment' &&
+  notification.action_status === 'rejected' && (
+    <div className="mt-4 flex items-center gap-2 text-sm font-medium text-red-600">
+      <AlertCircle className="w-4 h-4" />
+      Appointment Rejected
+    </div>
+  )}
+  
 
                       <div className="mt-3 flex items-center justify-between">
 
