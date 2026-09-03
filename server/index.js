@@ -1757,14 +1757,26 @@ const qr_base64 = qr_code.replace(
     };
 
     appointments.push(
-      newAppointment
-    );
+  newAppointment
+);
 
-    writeData(
-      APPOINTMENTS_FILE,
-      appointments
-    );
-    console.log("========== APPOINTMENT SAVED ==========");
+writeData(
+  APPOINTMENTS_FILE,
+  appointments
+);
+
+// Create notification
+createNotification({
+  user_id: user_id,
+  title: 'Appointment Confirmed',
+  message: `Your appointment ${booking_id} has been successfully booked for ${scheduled_date} at ${scheduled_time}.`,
+  type: 'success',
+  appointment_id: newAppointment.id,
+});
+
+console.log(
+  "========== APPOINTMENT SAVED =========="
+);
     console.log("Appointment:", newAppointment);
     console.log("Total appointments:", appointments.length);
     console.log("File:", APPOINTMENTS_FILE);
@@ -1949,6 +1961,244 @@ res.json({
   });
 }
 });
+
+// =====================================================
+// CREATE NOTIFICATION HELPER
+// =====================================================
+
+function createNotification({
+  user_id,
+  title,
+  message,
+  type = 'info',
+  appointment_id = null,
+}) {
+  try {
+    const notifications =
+      readData(NOTIFICATIONS_FILE);
+
+    const notification = {
+      id: uuidv4(),
+
+      user_id: String(user_id),
+
+      title,
+
+      message,
+
+      type,
+
+      appointment_id,
+
+      is_read: false,
+
+      created_at:
+        new Date().toISOString(),
+    };
+
+    notifications.push(notification);
+
+    writeData(
+      NOTIFICATIONS_FILE,
+      notifications
+    );
+
+    console.log(
+      '🔔 Notification created:',
+      notification
+    );
+
+    return notification;
+
+  } catch (error) {
+    console.error(
+      'CREATE NOTIFICATION ERROR:',
+      error
+    );
+
+    return null;
+  }
+}
+
+// =====================================================
+// NOTIFICATIONS
+// =====================================================
+
+const NOTIFICATIONS_FILE = path.join(
+  DATA_DIR,
+  'notifications.json'
+);
+
+
+// Get notifications for logged-in user
+app.get('/api/notifications', authMiddleware, async (req, res) => {
+  try {
+    const notifications = readData(NOTIFICATIONS_FILE);
+
+    const userNotifications = notifications
+      .filter(
+        (notification) =>
+          String(notification.user_id) === String(req.user.id)
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.created_at) -
+          new Date(a.created_at)
+      );
+
+    res.json(userNotifications);
+
+  } catch (error) {
+    console.error(
+      'GET NOTIFICATIONS ERROR:',
+      error
+    );
+
+    res.status(500).json({
+      error: 'Failed to load notifications',
+    });
+  }
+});
+
+
+// Get unread notification count
+app.get(
+  '/api/notifications/unread-count',
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const notifications =
+        readData(NOTIFICATIONS_FILE);
+
+      const unreadCount =
+        notifications.filter(
+          (notification) =>
+            String(notification.user_id) ===
+              String(req.user.id) &&
+            !notification.is_read
+        ).length;
+
+      res.json({
+        count: unreadCount,
+      });
+
+    } catch (error) {
+      console.error(
+        'UNREAD NOTIFICATION ERROR:',
+        error
+      );
+
+      res.status(500).json({
+        error: 'Failed to get unread count',
+      });
+    }
+  }
+);
+
+
+// Mark one notification as read
+app.patch(
+  '/api/notifications/:id/read',
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const notifications =
+        readData(NOTIFICATIONS_FILE);
+
+      const index =
+        notifications.findIndex(
+          (notification) =>
+            String(notification.id) ===
+              String(req.params.id) &&
+            String(notification.user_id) ===
+              String(req.user.id)
+        );
+
+      if (index === -1) {
+        return res.status(404).json({
+          error: 'Notification not found',
+        });
+      }
+
+      notifications[index].is_read = true;
+      notifications[index].read_at =
+        new Date().toISOString();
+
+      writeData(
+        NOTIFICATIONS_FILE,
+        notifications
+      );
+
+      res.json(
+        notifications[index]
+      );
+
+    } catch (error) {
+      console.error(
+        'MARK NOTIFICATION READ ERROR:',
+        error
+      );
+
+      res.status(500).json({
+        error: 'Failed to mark notification as read',
+      });
+    }
+  }
+);
+
+
+// Mark all notifications as read
+app.patch(
+  '/api/notifications/read-all',
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const notifications =
+        readData(NOTIFICATIONS_FILE);
+
+      let changed = false;
+
+      notifications.forEach(
+        (notification) => {
+          if (
+            String(notification.user_id) ===
+              String(req.user.id) &&
+            !notification.is_read
+          ) {
+            notification.is_read = true;
+            notification.read_at =
+              new Date().toISOString();
+
+            changed = true;
+          }
+        }
+      );
+
+      if (changed) {
+        writeData(
+          NOTIFICATIONS_FILE,
+          notifications
+        );
+      }
+
+      res.json({
+        message:
+          'All notifications marked as read',
+      });
+
+    } catch (error) {
+      console.error(
+        'MARK ALL NOTIFICATIONS ERROR:',
+        error
+      );
+
+      res.status(500).json({
+        error:
+          'Failed to mark notifications as read',
+      });
+    }
+  }
+);
 
 const PORT = process.env.PORT || 5000;
 

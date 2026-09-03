@@ -1,3 +1,4 @@
+import NotificationsPage from './pages/NotificationsPage';
 import DeepSlotAI from "./components/DeepSlotAI";
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
@@ -162,16 +163,13 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/notifications"
-        element={
-          <ProtectedRoute>
-            <div className="card p-12 text-center">
-              <h2 className="text-xl font-semibold mb-2">Notifications</h2>
-              <p className="text-secondary-500">Notifications center coming soon</p>
-            </div>
-          </ProtectedRoute>
-        }
-      />
+  path="/notifications"
+  element={
+    <ProtectedRoute>
+      <NotificationsPage />
+    </ProtectedRoute>
+  }
+/>
       <Route
         path="/verify"
         element={
