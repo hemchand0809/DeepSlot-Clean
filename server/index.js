@@ -2064,6 +2064,160 @@ function createNotification({
   }
 }
 
+// =====================================================
+// NOTIFICATION ROUTES
+// =====================================================
+
+// Get notifications for logged-in user
+app.get('/api/notifications', authMiddleware, (req, res) => {
+  try {
+    const notifications = readData(NOTIFICATIONS_FILE);
+
+    const userNotifications = notifications
+      .filter(
+        (notification) =>
+          String(notification.user_id) === String(req.user.id)
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.created_at) - new Date(a.created_at)
+      );
+
+    res.json(userNotifications);
+  } catch (error) {
+    console.error('GET NOTIFICATIONS ERROR:', error);
+
+    res.status(500).json({
+      error: 'Failed to fetch notifications'
+    });
+  }
+});
+
+
+// Get unread notification count
+app.get(
+  '/api/notifications/unread-count',
+  authMiddleware,
+  (req, res) => {
+    try {
+      const notifications = readData(
+        NOTIFICATIONS_FILE
+      );
+
+      const unreadCount = notifications.filter(
+        (notification) =>
+          String(notification.user_id) ===
+            String(req.user.id) &&
+          notification.is_read === false
+      ).length;
+
+      res.json({
+        count: unreadCount
+      });
+    } catch (error) {
+      console.error(
+        'UNREAD NOTIFICATION COUNT ERROR:',
+        error
+      );
+
+      res.status(500).json({
+        error: 'Failed to fetch unread count'
+      });
+    }
+  }
+);
+
+
+// Mark one notification as read
+app.patch(
+  '/api/notifications/:id/read',
+  authMiddleware,
+  (req, res) => {
+    try {
+      const notifications = readData(
+        NOTIFICATIONS_FILE
+      );
+
+      const notificationIndex =
+        notifications.findIndex(
+          (notification) =>
+            String(notification.id) ===
+              String(req.params.id) &&
+            String(notification.user_id) ===
+              String(req.user.id)
+        );
+
+      if (notificationIndex === -1) {
+        return res.status(404).json({
+          error: 'Notification not found'
+        });
+      }
+
+      notifications[notificationIndex].is_read = true;
+
+      writeData(
+        NOTIFICATIONS_FILE,
+        notifications
+      );
+
+      res.json({
+        success: true,
+        notification: notifications[notificationIndex]
+      });
+    } catch (error) {
+      console.error(
+        'MARK NOTIFICATION READ ERROR:',
+        error
+      );
+
+      res.status(500).json({
+        error: 'Failed to mark notification as read'
+      });
+    }
+  }
+);
+
+
+// Mark all notifications as read
+app.patch(
+  '/api/notifications/read-all',
+  authMiddleware,
+  (req, res) => {
+    try {
+      const notifications = readData(
+        NOTIFICATIONS_FILE
+      );
+
+      notifications.forEach((notification) => {
+        if (
+          String(notification.user_id) ===
+          String(req.user.id)
+        ) {
+          notification.is_read = true;
+        }
+      });
+
+      writeData(
+        NOTIFICATIONS_FILE,
+        notifications
+      );
+
+      res.json({
+        success: true
+      });
+    } catch (error) {
+      console.error(
+        'MARK ALL NOTIFICATIONS READ ERROR:',
+        error
+      );
+
+      res.status(500).json({
+        error: 'Failed to mark all notifications as read'
+      });
+    }
+  }
+);
+
 app.listen(PORT, () => {
   console.log(`Server listening on ${PORT}`);
 });
