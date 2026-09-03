@@ -1,4 +1,5 @@
 require("dotenv").config();
+const PORT = process.env.PORT || 5000;
 
 const dns = require("dns");
 dns.setDefaultResultOrder("ipv4first");
