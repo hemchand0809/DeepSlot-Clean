@@ -218,8 +218,8 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route
-  path="/documents"
+     <Route
+  path="/documents/:appointmentId"
   element={
     <ProtectedRoute>
       <DocumentCenter />

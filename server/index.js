@@ -396,39 +396,81 @@ app.post(
       const existingDocuments =
         readData(documentsFile);
 
-      const documents = {
-        id: uuidv4(),
+      const appointment_id = req.body.appointment_id;
 
-        user_id: String(req.user.id),
+if (!appointment_id) {
+  return res.status(400).json({
+    error: 'Appointment ID is required'
+  });
+}
 
-        aadhaar: {
-          filename: files.aadhaar[0].filename,
-          originalName: files.aadhaar[0].originalname,
-          uploadedAt: new Date().toISOString()
-        },
+const appointments = readData(
+  path.join(DATA_DIR, 'appointments.json')
+);
 
-        photo: {
-          filename: files.photo[0].filename,
-          originalName: files.photo[0].originalname,
-          uploadedAt: new Date().toISOString()
-        },
+const appointment = appointments.find(
+  (a) => String(a.id) === String(appointment_id)
+);
 
-        property: {
-          filename: files.property[0].filename,
-          originalName: files.property[0].originalname,
-          uploadedAt: new Date().toISOString()
-        },
+if (!appointment) {
+  return res.status(404).json({
+    error: 'Appointment not found'
+  });
+}
 
-        saleDeed: {
-          filename: files.saleDeed[0].filename,
-          originalName: files.saleDeed[0].originalname,
-          uploadedAt: new Date().toISOString()
-        },
+if (String(appointment.user_id) !== String(req.user.id)) {
+  return res.status(403).json({
+    error: 'You can only upload documents for your own appointment'
+  });
+}
 
-        status: 'pending',
+const documents = {
+  id: uuidv4(),
 
-        createdAt: new Date().toISOString()
-      };
+  appointment_id: String(appointment.id),
+
+  user_id: String(req.user.id),
+
+  office_id: String(appointment.office_id),
+
+  aadhaar: {
+    filename: files.aadhaar[0].filename,
+    originalName: files.aadhaar[0].originalname,
+    uploadedAt: new Date().toISOString()
+  },
+
+  photo: {
+    filename: files.photo[0].filename,
+    originalName: files.photo[0].originalname,
+    uploadedAt: new Date().toISOString()
+  },
+
+  property: {
+    filename: files.property[0].filename,
+    originalName: files.property[0].originalname,
+    uploadedAt: new Date().toISOString()
+  },
+
+  saleDeed: {
+    filename: files.saleDeed[0].filename,
+    originalName: files.saleDeed[0].originalname,
+    uploadedAt: new Date().toISOString()
+  },
+
+  status: 'pending',
+
+  correction_requested: false,
+
+  correction_message: null,
+
+  verified_by: null,
+
+  verified_at: null,
+
+  createdAt: new Date().toISOString(),
+
+  updatedAt: new Date().toISOString()
+};
 
       existingDocuments.push(documents);
 

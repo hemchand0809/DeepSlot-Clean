@@ -159,7 +159,7 @@ export default function BookAppointmentPage() {
 
       toast.success("Booking created. Proceeding to payment...");
 
-      window.location.href = `/payment/${appointmentId}`;
+      window.location.href = `/documents/${appointmentId}`;
 
       return;
     }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useParams } from 'react-router-dom';
 import {
   Upload,
   FileText,
@@ -17,6 +18,7 @@ interface DocumentItem {
 }
 
 const DocumentCenter = () => {
+  const { appointmentId } = useParams<{ appointmentId: string }>();
   const [documents, setDocuments] = useState<DocumentItem[]>([
     {
       id: 'aadhaar',
@@ -96,6 +98,12 @@ const DocumentCenter = () => {
       const token = localStorage.getItem('mern_token');
 
       const formData = new FormData();
+      if (!appointmentId) {
+  setMessage('Appointment ID is missing.');
+  return;
+}
+
+formData.append('appointment_id', appointmentId);
 
       const aadhaar = documents.find(
         (document) => document.id === 'aadhaar'
