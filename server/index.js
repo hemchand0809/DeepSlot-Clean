@@ -517,6 +517,226 @@ app.get(
   }
 );
 
+// =====================================================
+// OFFICER DOCUMENT VERIFICATION
+// =====================================================
+
+app.patch(
+  '/api/documents/:appointmentId/verify',
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const appointmentId = String(req.params.appointmentId);
+      const { action, correction_message } = req.body;
+
+      // Only confirm or request correction
+      if (!['confirm', 'correction'].includes(action)) {
+        return res.status(400).json({
+          error: 'Invalid verification action'
+        });
+      }
+
+      // Get logged-in officer
+      let officer;
+
+      if (useMongoose) {
+        officer = await User.findById(req.user.id).select(
+          '-passwordHash'
+        );
+      } else {
+        officer = await dbFile.findUserById(req.user.id);
+      }
+
+      if (!officer) {
+        return res.status(404).json({
+          error: 'Officer not found'
+        });
+      }
+
+      if (officer.role !== 'officer') {
+        return res.status(403).json({
+          error: 'Only officers can verify documents'
+        });
+      }
+
+      // Get appointment
+      const appointments = readData(APPOINTMENTS_FILE);
+
+      const appointmentIndex = appointments.findIndex(
+        (a) => String(a.id) === appointmentId
+      );
+
+      if (appointmentIndex === -1) {
+        return res.status(404).json({
+          error: 'Appointment not found'
+        });
+      }
+
+      const appointment = appointments[appointmentIndex];
+
+      // Officer must belong to the appointment's office
+      if (
+        String(officer.officeId) !==
+        String(appointment.office_id)
+      ) {
+        return res.status(403).json({
+          error: 'You are not authorized for this office'
+        });
+      }
+
+      // Get documents
+      const documentsFile = path.join(
+        DATA_DIR,
+        'documents.json'
+      );
+
+      const documents = readData(documentsFile);
+
+      const documentIndex = documents.findIndex(
+        (doc) =>
+          String(doc.appointment_id) ===
+          appointmentId
+      );
+
+      if (documentIndex === -1) {
+        return res.status(404).json({
+          error: 'Documents not found'
+        });
+      }
+
+      const now = new Date().toISOString();
+
+      // =================================================
+      // CONFIRM DOCUMENTS
+      // =================================================
+
+      if (action === 'confirm') {
+        documents[documentIndex].status = 'verified';
+        documents[documentIndex].correction_requested = false;
+        documents[documentIndex].correction_message = null;
+        documents[documentIndex].verified_by =
+          String(req.user.id);
+        documents[documentIndex].verified_at = now;
+        documents[documentIndex].updatedAt = now;
+
+        appointment.status = 'accepted';
+        appointment.officer_id = String(req.user.id);
+        appointment.updated_at = now;
+
+        appointments[appointmentIndex] = appointment;
+
+        writeData(
+          documentsFile,
+          documents
+        );
+
+        writeData(
+          APPOINTMENTS_FILE,
+          appointments
+        );
+
+        // Notify citizen
+        createNotification({
+          user_id: String(appointment.user_id),
+          title: 'Documents Verified',
+          message:
+            `Your documents for appointment ${appointment.booking_id} have been verified. Your appointment has been confirmed.`,
+          type: 'success',
+          appointment_id: appointment.id,
+          action_status: 'accepted'
+        });
+
+        return res.json({
+          success: true,
+          message: 'Documents verified and appointment confirmed',
+          appointment,
+          documents: documents[documentIndex]
+        });
+      }
+
+      // =================================================
+      // REQUEST CORRECTION
+      // =================================================
+
+      if (action === 'correction') {
+
+        if (
+          !correction_message ||
+          !correction_message.trim()
+        ) {
+          return res.status(400).json({
+            error:
+              'Please provide a correction message'
+          });
+        }
+
+        documents[documentIndex].status =
+          'correction_requested';
+
+        documents[documentIndex].correction_requested =
+          true;
+
+        documents[documentIndex].correction_message =
+          correction_message.trim();
+
+        documents[documentIndex].verified_by = null;
+        documents[documentIndex].verified_at = null;
+        documents[documentIndex].updatedAt = now;
+
+        appointment.status =
+          'correction_required';
+
+        appointment.officer_id =
+          String(req.user.id);
+
+        appointment.updated_at = now;
+
+        appointments[appointmentIndex] =
+          appointment;
+
+        writeData(
+          documentsFile,
+          documents
+        );
+
+        writeData(
+          APPOINTMENTS_FILE,
+          appointments
+        );
+
+        // Notify citizen
+        createNotification({
+          user_id: String(appointment.user_id),
+          title: 'Document Correction Required',
+          message:
+            `Correction is required for appointment ${appointment.booking_id}: ${correction_message.trim()}`,
+          type: 'warning',
+          appointment_id: appointment.id,
+          action_status: 'correction_required'
+        });
+
+        return res.json({
+          success: true,
+          message: 'Correction request sent to citizen',
+          appointment,
+          documents: documents[documentIndex]
+        });
+      }
+
+    } catch (error) {
+      console.error(
+        'DOCUMENT VERIFICATION ERROR:',
+        error
+      );
+
+      return res.status(500).json({
+        error:
+          'Failed to process document verification'
+      });
+    }
+  }
+);
+
 const appointments = readData(
   path.join(DATA_DIR, 'appointments.json')
 );

@@ -56,6 +56,12 @@ const VerifyDocuments = () => {
   const [documentsLoading, setDocumentsLoading] =
     useState(false);
 
+  const [actionLoading, setActionLoading] =
+  useState(false);
+
+const [correctionMessage, setCorrectionMessage] =
+  useState('');  
+
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -143,6 +149,131 @@ const VerifyDocuments = () => {
       setDocumentsLoading(false);
     }
   };
+
+  const handleConfirmAppointment = async () => {
+  if (!selectedAppointment) return;
+
+  try {
+    setActionLoading(true);
+    setError('');
+
+    const token =
+      localStorage.getItem('mern_token');
+
+    const response = await fetch(
+      `${API_BASE}/api/documents/${selectedAppointment.id}/verify`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: 'confirm',
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error ||
+          'Failed to confirm appointment'
+      );
+    }
+
+    alert(
+      'Documents verified and appointment confirmed successfully.'
+    );
+
+    closeDocuments();
+
+    await loadAppointments();
+
+  } catch (err: any) {
+    console.error(
+      'CONFIRM APPOINTMENT ERROR:',
+      err
+    );
+
+    setError(
+      err.message ||
+        'Failed to confirm appointment'
+    );
+  } finally {
+    setActionLoading(false);
+  }
+};
+
+const handleRequestCorrection = async () => {
+  if (!selectedAppointment) return;
+
+  const message =
+    correctionMessage.trim();
+
+  if (!message) {
+    alert(
+      'Please enter what needs to be corrected.'
+    );
+    return;
+  }
+
+  try {
+    setActionLoading(true);
+    setError('');
+
+    const token =
+      localStorage.getItem('mern_token');
+
+    const response = await fetch(
+      `${API_BASE}/api/documents/${selectedAppointment.id}/verify`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: 'correction',
+          correction_message: message,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error ||
+          'Failed to request correction'
+      );
+    }
+
+    alert(
+      'Correction request sent to the citizen.'
+    );
+
+    setCorrectionMessage('');
+
+    closeDocuments();
+
+    await loadAppointments();
+
+  } catch (err: any) {
+    console.error(
+      'REQUEST CORRECTION ERROR:',
+      err
+    );
+
+    setError(
+      err.message ||
+        'Failed to request correction'
+    );
+  } finally {
+    setActionLoading(false);
+  }
+};
 
   const closeDocuments = () => {
     setSelectedAppointment(null);
@@ -294,13 +425,29 @@ const VerifyDocuments = () => {
               />
 
               <DocumentRow
-                title="Sale Deed"
-                file={documents.saleDeed}
-              />
+  title="Sale Deed"
+  file={documents.saleDeed}
+/>
 
-            </div>
+<div className="mt-6">
+  <label className="block text-sm font-semibold mb-2">
+    Correction Message
+  </label>
 
-            <div className="p-6 border-t flex justify-end gap-3">
+  <textarea
+    value={correctionMessage}
+    onChange={(e) =>
+      setCorrectionMessage(e.target.value)
+    }
+    placeholder="Example: Please upload a clearer Aadhaar document."
+    rows={3}
+    className="w-full border border-secondary-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
+  />
+</div>
+
+</div>
+
+<div className="p-6 border-t flex justify-end gap-3">
 
               <button
                 onClick={closeDocuments}
@@ -310,16 +457,24 @@ const VerifyDocuments = () => {
               </button>
 
               <button
-                className="px-5 py-2 rounded-lg bg-green-600 text-white"
-              >
-                Confirm Appointment
-              </button>
+  onClick={handleConfirmAppointment}
+  disabled={actionLoading}
+  className="px-5 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
+>
+  {actionLoading
+    ? 'Processing...'
+    : 'Confirm Appointment'}
+</button>
 
-              <button
-                className="px-5 py-2 rounded-lg bg-red-600 text-white"
-              >
-                Request Correction
-              </button>
+<button
+  onClick={handleRequestCorrection}
+  disabled={actionLoading}
+  className="px-5 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
+>
+  {actionLoading
+    ? 'Processing...'
+    : 'Request Correction'}
+</button>
 
             </div>
 
