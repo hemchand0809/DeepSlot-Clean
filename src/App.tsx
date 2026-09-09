@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
 
 // Pages
+import VerifyDocuments from './pages/VerifyDocuments';
 import DocumentCenter from './pages/DocumentCenter';
 import StaffLogin from './pages/StaffLogin';
 import LandingPage from './pages/LandingPage';
@@ -162,16 +163,13 @@ function AppRoutes() {
   }
 />
       <Route
-        path="/verify"
-        element={
-          <ProtectedRoute allowedRoles={['officer']}>
-            <div className="card p-12 text-center">
-              <h2 className="text-xl font-semibold mb-2">Document Verification</h2>
-              <p className="text-secondary-500">Document verification coming soon</p>
-            </div>
-          </ProtectedRoute>
-        }
-      />
+  path="/verify"
+  element={
+    <ProtectedRoute allowedRoles={['officer']}>
+      <VerifyDocuments />
+    </ProtectedRoute>
+  }
+/>
 
       <Route
         path="/qr-scanner"
