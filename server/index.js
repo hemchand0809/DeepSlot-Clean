@@ -411,6 +411,95 @@ if (!appointment_id) {
     error: 'Appointment ID is required'
   });
 }
+// =====================================================
+// GET DOCUMENTS FOR OFFICER VERIFICATION
+// =====================================================
+app.get(
+  '/api/documents/:appointmentId',
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const appointmentId = String(req.params.appointmentId);
+
+      // Get logged-in officer
+      let officer;
+
+      if (useMongoose) {
+        officer = await User.findById(req.user.id).select(
+          '-passwordHash'
+        );
+      } else {
+        officer = await dbFile.findUserById(req.user.id);
+      }
+
+      if (!officer) {
+        return res.status(404).json({
+          error: 'Officer not found',
+        });
+      }
+
+      if (officer.role !== 'officer') {
+        return res.status(403).json({
+          error: 'Only officers can view documents',
+        });
+      }
+
+      // Get appointment
+      const appointments = readData(APPOINTMENTS_FILE);
+
+      const appointment = appointments.find(
+        (a) => String(a.id) === appointmentId
+      );
+
+      if (!appointment) {
+        return res.status(404).json({
+          error: 'Appointment not found',
+        });
+      }
+
+      // Officer can only view documents from their office
+      if (
+        String(officer.officeId) !==
+        String(appointment.office_id)
+      ) {
+        return res.status(403).json({
+          error: 'You are not authorized to view this appointment',
+        });
+      }
+
+      // Get uploaded documents
+      const documentsFile = path.join(
+        DATA_DIR,
+        'documents.json'
+      );
+
+      const documents = readData(documentsFile);
+
+      const documentRecord = documents.find(
+        (doc) =>
+          String(doc.appointment_id) === appointmentId
+      );
+
+      if (!documentRecord) {
+        return res.status(404).json({
+          error: 'Documents not found for this appointment',
+        });
+      }
+
+      res.json(documentRecord);
+
+    } catch (error) {
+      console.error(
+        'GET OFFICER DOCUMENTS ERROR:',
+        error
+      );
+
+      res.status(500).json({
+        error: 'Failed to load documents',
+      });
+    }
+  }
+);
 
 const appointments = readData(
   path.join(DATA_DIR, 'appointments.json')

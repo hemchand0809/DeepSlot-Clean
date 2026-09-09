@@ -15,9 +15,47 @@ interface Appointment {
   status: string;
 }
 
+interface DocumentRecord {
+  id: string;
+  appointment_id: string;
+
+  aadhaar?: {
+    filename: string;
+    originalName: string;
+  };
+
+  photo?: {
+    filename: string;
+    originalName: string;
+  };
+
+  property?: {
+    filename: string;
+    originalName: string;
+  };
+
+  saleDeed?: {
+    filename: string;
+    originalName: string;
+  };
+
+  status?: string;
+  correction_requested?: boolean;
+  correction_message?: string | null;
+}
+
 const VerifyDocuments = () => {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [selectedAppointment, setSelectedAppointment] =
+    useState<Appointment | null>(null);
+
+  const [documents, setDocuments] =
+    useState<DocumentRecord | null>(null);
+
   const [loading, setLoading] = useState(true);
+  const [documentsLoading, setDocumentsLoading] =
+    useState(false);
+
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -45,24 +83,79 @@ const VerifyDocuments = () => {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to load appointments');
+        throw new Error(
+          data.error || 'Failed to load appointments'
+        );
       }
 
       setAppointments(data);
+
     } catch (err: any) {
-      console.error('VERIFY DOCUMENTS ERROR:', err);
-      setError(err.message || 'Failed to load appointments');
+      console.error(err);
+      setError(
+        err.message || 'Failed to load appointments'
+      );
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleViewDocuments = async (
+    appointment: Appointment
+  ) => {
+    try {
+      setDocumentsLoading(true);
+      setError('');
+
+      const token =
+        localStorage.getItem('mern_token');
+
+      const response = await fetch(
+        `${API_BASE}/api/documents/${appointment.id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || 'Failed to load documents'
+        );
+      }
+
+      setDocuments(data);
+      setSelectedAppointment(appointment);
+
+    } catch (err: any) {
+      console.error(
+        'VIEW DOCUMENTS ERROR:',
+        err
+      );
+
+      setError(
+        err.message || 'Failed to load documents'
+      );
+    } finally {
+      setDocumentsLoading(false);
+    }
+  };
+
+  const closeDocuments = () => {
+    setSelectedAppointment(null);
+    setDocuments(null);
   };
 
   if (loading) {
     return (
       <div className="card p-12 text-center">
         <div className="w-10 h-10 mx-auto border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
+
         <p className="mt-4 text-secondary-500">
-          Loading documents...
+          Loading appointments...
         </p>
       </div>
     );
@@ -75,6 +168,7 @@ const VerifyDocuments = () => {
         <h1 className="text-2xl font-bold text-secondary-900">
           Document Verification
         </h1>
+
         <p className="text-secondary-500 mt-1">
           Review documents submitted by citizens
         </p>
@@ -93,7 +187,7 @@ const VerifyDocuments = () => {
           </h2>
 
           <p className="text-secondary-500">
-            There are currently no appointments assigned to your office.
+            No appointments are available for your office.
           </p>
         </div>
       ) : (
@@ -104,6 +198,7 @@ const VerifyDocuments = () => {
               key={appointment.id}
               className="card p-6"
             >
+
               <div className="flex justify-between items-start">
 
                 <div>
@@ -120,7 +215,8 @@ const VerifyDocuments = () => {
                   </p>
 
                   <p className="text-secondary-500">
-                    Appointment Status: {appointment.status}
+                    Appointment Status:{' '}
+                    {appointment.status}
                   </p>
                 </div>
 
@@ -131,16 +227,19 @@ const VerifyDocuments = () => {
               </div>
 
               <div className="mt-5 pt-5 border-t border-secondary-200">
+
                 <button
-                  className="px-5 py-2 rounded-lg bg-primary-600 text-white hover:bg-primary-700"
-                  onClick={() => {
-                    alert(
-                      `Documents for ${appointment.booking_id} will open here.`
-                    );
-                  }}
+                  className="px-5 py-2 rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
+                  disabled={documentsLoading}
+                  onClick={() =>
+                    handleViewDocuments(appointment)
+                  }
                 >
-                  View Documents
+                  {documentsLoading
+                    ? 'Loading...'
+                    : 'View Documents'}
                 </button>
+
               </div>
 
             </div>
@@ -148,6 +247,126 @@ const VerifyDocuments = () => {
 
         </div>
       )}
+
+      {/* DOCUMENT MODAL */}
+      {selectedAppointment && documents && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+
+            <div className="p-6 border-b flex justify-between items-center">
+
+              <div>
+                <h2 className="text-xl font-bold">
+                  Document Verification
+                </h2>
+
+                <p className="text-secondary-500 mt-1">
+                  Booking ID:{' '}
+                  {selectedAppointment.booking_id}
+                </p>
+              </div>
+
+              <button
+                onClick={closeDocuments}
+                className="text-2xl text-secondary-500 hover:text-red-500"
+              >
+                ×
+              </button>
+
+            </div>
+
+            <div className="p-6 space-y-4">
+
+              <DocumentRow
+                title="Aadhaar Card"
+                file={documents.aadhaar}
+              />
+
+              <DocumentRow
+                title="Photo"
+                file={documents.photo}
+              />
+
+              <DocumentRow
+                title="Property Document"
+                file={documents.property}
+              />
+
+              <DocumentRow
+                title="Sale Deed"
+                file={documents.saleDeed}
+              />
+
+            </div>
+
+            <div className="p-6 border-t flex justify-end gap-3">
+
+              <button
+                onClick={closeDocuments}
+                className="px-5 py-2 rounded-lg border border-secondary-300"
+              >
+                Close
+              </button>
+
+              <button
+                className="px-5 py-2 rounded-lg bg-green-600 text-white"
+              >
+                Confirm Appointment
+              </button>
+
+              <button
+                className="px-5 py-2 rounded-lg bg-red-600 text-white"
+              >
+                Request Correction
+              </button>
+
+            </div>
+
+          </div>
+
+        </div>
+      )}
+
+    </div>
+  );
+};
+
+const DocumentRow = ({
+  title,
+  file,
+}: {
+  title: string;
+  file?: {
+    filename: string;
+    originalName: string;
+  };
+}) => {
+
+  if (!file) {
+    return (
+      <div className="p-4 rounded-lg bg-red-50 text-red-600">
+        {title}: Document not found
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center justify-between p-4 border rounded-xl">
+
+      <div>
+        <p className="font-semibold">
+          {title}
+        </p>
+
+        <p className="text-sm text-secondary-500">
+          {file.originalName}
+        </p>
+      </div>
+
+      <span className="px-3 py-1 rounded-lg bg-green-100 text-green-700 text-sm">
+        Uploaded
+      </span>
 
     </div>
   );
