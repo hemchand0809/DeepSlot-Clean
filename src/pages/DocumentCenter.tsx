@@ -169,7 +169,11 @@ try {
 
 console.log('UPLOAD DATA:', data);
 
-      setMessage('All documents uploaded successfully.');
+      setMessage('All documents uploaded successfully. Redirecting to payment...');
+
+setTimeout(() => {
+  window.location.href = `/payment/${appointmentId}`;
+}, 1000);
     } catch (error: any) {
       console.error('DOCUMENT UPLOAD ERROR:', error);
 
