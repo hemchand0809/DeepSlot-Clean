@@ -20,6 +20,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const path = require("path");
 const fs = require("fs");
+const multer = require("multer");
 
 const aiRoute = require("./routes/ai");
 
@@ -62,6 +63,57 @@ const NOTIFICATIONS_FILE = path.join(
   DATA_DIR,
   'notifications.json'
 );
+
+const DOCUMENTS_DIR = path.join(
+  __dirname,
+  'uploads',
+  'documents'
+);
+
+if (!fs.existsSync(DOCUMENTS_DIR)) {
+  fs.mkdirSync(DOCUMENTS_DIR, {
+    recursive: true
+  });
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, DOCUMENTS_DIR);
+  },
+
+  filename: (req, file, cb) => {
+    const uniqueName =
+      `${Date.now()}-${uuidv4()}${path.extname(file.originalname)}`;
+
+    cb(null, uniqueName);
+  }
+});
+
+const upload = multer({
+  storage,
+
+  limits: {
+    fileSize: 10 * 1024 * 1024
+  },
+
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = [
+      'application/pdf',
+      'image/jpeg',
+      'image/png'
+    ];
+
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(
+        new Error(
+          'Only PDF, JPG, JPEG and PNG files are allowed'
+        )
+      );
+    }
+  }
+});
 
 function readData(filePath) {
   if (!fs.existsSync(filePath)) return [];
@@ -293,6 +345,121 @@ async function authMiddleware(req, res, next) {
     res.status(401).json({ error: 'Invalid token' });
   }
 }
+
+app.post(
+  '/api/documents/upload',
+  authMiddleware,
+  upload.fields([
+    { name: 'aadhaar', maxCount: 1 },
+    { name: 'photo', maxCount: 1 },
+    { name: 'property', maxCount: 1 },
+    { name: 'saleDeed', maxCount: 1 }
+  ]),
+  async (req, res) => {
+    try {
+      // Only citizens can upload documents
+      if (req.user.role !== 'citizen') {
+        return res.status(403).json({
+          error: 'Only citizens can upload documents'
+        });
+      }
+
+      const files = req.files;
+
+      if (!files) {
+        return res.status(400).json({
+          error: 'No documents uploaded'
+        });
+      }
+
+      // Check all 4 documents
+      const requiredDocuments = [
+        'aadhaar',
+        'photo',
+        'property',
+        'saleDeed'
+      ];
+
+      for (const documentName of requiredDocuments) {
+        if (!files[documentName]) {
+          return res.status(400).json({
+            error: `Missing ${documentName} document`
+          });
+        }
+      }
+
+      const documentsFile = path.join(
+        DATA_DIR,
+        'documents.json'
+      );
+
+      const existingDocuments =
+        readData(documentsFile);
+
+      const documents = {
+        id: uuidv4(),
+
+        user_id: String(req.user.id),
+
+        aadhaar: {
+          filename: files.aadhaar[0].filename,
+          originalName: files.aadhaar[0].originalname,
+          uploadedAt: new Date().toISOString()
+        },
+
+        photo: {
+          filename: files.photo[0].filename,
+          originalName: files.photo[0].originalname,
+          uploadedAt: new Date().toISOString()
+        },
+
+        property: {
+          filename: files.property[0].filename,
+          originalName: files.property[0].originalname,
+          uploadedAt: new Date().toISOString()
+        },
+
+        saleDeed: {
+          filename: files.saleDeed[0].filename,
+          originalName: files.saleDeed[0].originalname,
+          uploadedAt: new Date().toISOString()
+        },
+
+        status: 'pending',
+
+        createdAt: new Date().toISOString()
+      };
+
+      existingDocuments.push(documents);
+
+      writeData(
+        documentsFile,
+        existingDocuments
+      );
+
+      console.log(
+        'Documents uploaded for user:',
+        req.user.id
+      );
+
+      return res.status(201).json({
+        success: true,
+        message: 'Documents uploaded successfully',
+        documents
+      });
+
+    } catch (error) {
+      console.error(
+        'DOCUMENT UPLOAD ERROR:',
+        error
+      );
+
+      return res.status(500).json({
+        error: 'Failed to upload documents'
+      });
+    }
+  }
+);
 
 app.get('/api/offices', (req, res) => {
   const dataPath = path.join(__dirname, 'data', 'offices.json');
