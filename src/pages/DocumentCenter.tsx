@@ -146,13 +146,28 @@ formData.append('appointment_id', appointmentId);
         }
       );
 
-      const data = await response.json();
+      const responseText = await response.text();
 
-      if (!response.ok) {
-        throw new Error(
-          data.error || 'Failed to upload documents'
-        );
-      }
+console.log('UPLOAD STATUS:', response.status);
+console.log('UPLOAD RESPONSE:', responseText);
+
+if (!response.ok) {
+  throw new Error(
+    `Upload failed (${response.status}): ${responseText.substring(0, 300)}`
+  );
+}
+
+let data;
+
+try {
+  data = JSON.parse(responseText);
+} catch {
+  throw new Error(
+    `Server returned non-JSON response: ${responseText.substring(0, 300)}`
+  );
+}
+
+console.log('UPLOAD DATA:', data);
 
       setMessage('All documents uploaded successfully.');
     } catch (error: any) {
