@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
 
 // Pages
+import DocumentCenter from './pages/DocumentCenter';
 import StaffLogin from './pages/StaffLogin';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
@@ -151,17 +152,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/documents"
-        element={
-          <ProtectedRoute allowedRoles={['citizen']}>
-            <div className="card p-12 text-center">
-              <h2 className="text-xl font-semibold mb-2">Documents</h2>
-              <p className="text-secondary-500">Document management coming soon</p>
-            </div>
-          </ProtectedRoute>
-        }
-      />
+      
       <Route
   path="/notifications"
   element={
@@ -227,6 +218,14 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route
+  path="/documents"
+  element={
+    <ProtectedRoute>
+      <DocumentCenter />
+    </ProtectedRoute>
+  }
+/>
       <Route
         path="/admin/reports"
         element={
