@@ -64,16 +64,15 @@ const NOTIFICATIONS_FILE = path.join(
   'notifications.json'
 );
 
-const DOCUMENTS_DIR = path.join(
-  __dirname,
-  'uploads',
-  'documents'
-);
+const UPLOADS_DIR = path.join(__dirname, 'uploads');
+const DOCUMENTS_DIR = path.join(UPLOADS_DIR, 'documents');
+
+if (!fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
 
 if (!fs.existsSync(DOCUMENTS_DIR)) {
-  fs.mkdirSync(DOCUMENTS_DIR, {
-    recursive: true
-  });
+  fs.mkdirSync(DOCUMENTS_DIR, { recursive: true });
 }
 
 const storage = multer.diskStorage({
