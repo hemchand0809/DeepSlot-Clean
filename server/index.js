@@ -414,12 +414,18 @@ if (!appointment_id) {
 // =====================================================
 // GET DOCUMENTS FOR OFFICER VERIFICATION
 // =====================================================
+
 app.get(
   '/api/documents/:appointmentId',
   authMiddleware,
   async (req, res) => {
     try {
       const appointmentId = String(req.params.appointmentId);
+
+      console.log(
+        'GET DOCUMENTS FOR APPOINTMENT:',
+        appointmentId
+      );
 
       // Get logged-in officer
       let officer;
@@ -434,57 +440,67 @@ app.get(
 
       if (!officer) {
         return res.status(404).json({
-          error: 'Officer not found',
+          error: 'Officer not found'
         });
       }
 
+      // Only officers can access this route
       if (officer.role !== 'officer') {
         return res.status(403).json({
-          error: 'Only officers can view documents',
+          error: 'Only officers can view documents'
         });
       }
 
-      // Get appointment
-      const appointments = readData(APPOINTMENTS_FILE);
+      // Find appointment
+      const appointments = readData(
+        APPOINTMENTS_FILE
+      );
 
       const appointment = appointments.find(
-        (a) => String(a.id) === appointmentId
+        (a) =>
+          String(a.id) === String(appointmentId)
       );
 
       if (!appointment) {
         return res.status(404).json({
-          error: 'Appointment not found',
+          error: 'Appointment not found'
         });
       }
 
-      // Officer can only view documents from their office
+      // Officer can only access appointments
+      // belonging to their office
       if (
         String(officer.officeId) !==
         String(appointment.office_id)
       ) {
         return res.status(403).json({
-          error: 'You are not authorized to view this appointment',
+          error:
+            'You are not authorized to view this appointment'
         });
       }
 
-      // Get uploaded documents
-      const documentsFile = path.join(
-        DATA_DIR,
-        'documents.json'
+      // Read documents.json
+      const documents = readData(
+        path.join(DATA_DIR, 'documents.json')
       );
-
-      const documents = readData(documentsFile);
 
       const documentRecord = documents.find(
         (doc) =>
-          String(doc.appointment_id) === appointmentId
+          String(doc.appointment_id) ===
+          String(appointmentId)
       );
 
       if (!documentRecord) {
         return res.status(404).json({
-          error: 'Documents not found for this appointment',
+          error:
+            'Documents not found for this appointment'
         });
       }
+
+      console.log(
+        'DOCUMENTS FOUND:',
+        documentRecord.id
+      );
 
       res.json(documentRecord);
 
@@ -495,7 +511,7 @@ app.get(
       );
 
       res.status(500).json({
-        error: 'Failed to load documents',
+        error: 'Failed to load documents'
       });
     }
   }
