@@ -329,7 +329,16 @@ initDb();
 
 function signJwt(user) {
   const userId = user._id || user.id;
-  return jwt.sign({ id: userId, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+
+  return jwt.sign(
+    {
+      id: String(userId),
+      email: user.email,
+      role: user.role
+    },
+    JWT_SECRET,
+    { expiresIn: '7d' }
+  );
 }
 
 async function authMiddleware(req, res, next) {
