@@ -11,7 +11,7 @@ import {
   ArrowRight,
   AlertCircle,
 } from "lucide-react";
-import { supabase } from "../lib/supabase";
+
 import toast from "react-hot-toast";
 import type { Appointment, Payment, Service, Office } from "../types";
 import { format } from "date-fns";
@@ -118,47 +118,57 @@ export default function PaymentPage() {
 
       order_id: data.order.id,
 
-      handler: async function (response: any) {
-        try {
-          console.log("Razorpay response:", response);
+handler: async function (response: any) {
+  try {
+    console.log("Razorpay response:", response);
 
-          // Update payment record
-          const { error: paymentError } = await supabase
-            .from("payments")
-            .update({
-              status: "completed",
-              transaction_id: response.razorpay_payment_id,
-              paid_at: new Date().toISOString(),
-            })
-            .eq("appointment_id", appointmentId);
+    const token = localStorage.getItem("mern_token");
 
-          if (paymentError) {
-            throw paymentError;
-          }
-
-          // Confirm appointment
-          const { error: appointmentError } = await supabase
-            .from("appointments")
-            .update({
-              status: "confirmed",
-            })
-            .eq("id", appointmentId);
-
-          if (appointmentError) {
-            throw appointmentError;
-          }
-
-          toast.success("Payment successful!");
-
-          navigate(`/appointment/${appointmentId}`);
-        } catch (error) {
-          console.error("Payment update error:", error);
-
-          toast.error(
-            "Payment completed, but appointment update failed."
-          );
-        }
+    const verifyResponse = await axios.post(
+      "https://deepslot-clean.onrender.com/api/payment/verify-payment",
+      {
+        appointment_id: appointmentId,
+        razorpay_order_id: response.razorpay_order_id,
+        razorpay_payment_id: response.razorpay_payment_id,
+        razorpay_signature: response.razorpay_signature,
+        amount: appointment?.service?.fee,
       },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!verifyResponse.data?.success) {
+      throw new Error(
+        verifyResponse.data?.message ||
+          "Payment verification failed"
+      );
+    }
+
+    console.log(
+      "PAYMENT VERIFIED:",
+      verifyResponse.data
+    );
+
+    toast.success("Payment successful!");
+
+    navigate(`/appointment/${appointmentId}`);
+
+  } catch (error: any) {
+    console.error(
+      "Payment verification error:",
+      error.response?.data || error.message
+    );
+
+    toast.error(
+      error.response?.data?.message ||
+        error.message ||
+        "Payment verification failed"
+    );
+  }
+},
 
       prefill: {
         name: "Citizen",
