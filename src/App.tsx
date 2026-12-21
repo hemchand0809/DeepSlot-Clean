@@ -4,6 +4,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
+import { Analytics } from '@vercel/analytics/react';
 
 // Pages
 import VerifyDocuments from './pages/VerifyDocuments';
@@ -283,6 +284,7 @@ function App() {
     <Router>
       <AuthProvider>
         <AppContent />
+        <Analytics />
       </AuthProvider>
     </Router>
   );
