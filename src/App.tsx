@@ -3,6 +3,7 @@ import DeepSlotAI from "./components/DeepSlotAI";
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { Analytics } from '@vercel/analytics/react';
 import Layout from './components/Layout';
 
 // Pages
@@ -283,6 +284,7 @@ function App() {
     <Router>
       <AuthProvider>
         <AppContent />
+        <Analytics />
       </AuthProvider>
     </Router>
   );
